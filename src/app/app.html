@@ -1,0 +1,52 @@
+<div class="contenedor-app">
+  <!-- Barra superior flotante -->
+  <header class="barra-superior">
+    <h1>Mapa Ciudadano</h1>
+    <p>Toca cualquier punto del mapa para reportar una zona</p>
+  </header>
+
+  <!-- Contenedor del Mapa -->
+  <div id="map"></div>
+
+  <!-- Panel inferior (Modal) para agregar comentario -->
+  @if (modalAbierto()) {
+    <div class="panel-reporte">
+      <div class="panel-header">
+        <h3>Reportar esta ubicación</h3>
+        <button class="btn-cerrar" (click)="cerrarModal()">✕</button>
+      </div>
+
+      <!-- Selector de tipo de zona -->
+      <div class="selector-tipo">
+        <button
+          type="button"
+          [class.activo-segura]="tipoReporte() === 'segura'"
+          (click)="tipoReporte.set('segura')">
+          ✅ Zona Segura
+        </button>
+
+        <button
+          type="button"
+          [class.activo-insegura]="tipoReporte() === 'insegura'"
+          (click)="tipoReporte.set('insegura')">
+          ⚠️ Zona Insegura
+        </button>
+      </div>
+
+      <!-- Campo de comentario -->
+      <textarea
+        rows="3"
+        placeholder="Ej: Calle bien iluminada y con vigilancia, o falta alumbrado en la noche..."
+        [ngModel]="comentarioTexto()"
+        (ngModelChange)="comentarioTexto.set($event)">
+      </textarea>
+
+      <button
+        class="btn-guardar"
+        [disabled]="!comentarioTexto().trim()"
+        (click)="guardarReporte()">
+        Publicar reporte en el mapa
+      </button>
+    </div>
+  }
+</div>
