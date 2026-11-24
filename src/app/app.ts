@@ -32,6 +32,11 @@ export class App implements OnInit {
     zoomControl: false,
     clickableIcons: false   // Evita que al tocar tiendas se abran popups de Google y estorben
   };
+  marcadorSeleccionOptions: google.maps.MarkerOptions = {
+  animation: google.maps.Animation.DROP,
+  icon: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png' // Pin azul para distinguirlo
+  };
+
 
   // Ubicación del usuario
   ubicacionUsuario = signal<google.maps.LatLngLiteral | null>(null);
@@ -80,9 +85,9 @@ export class App implements OnInit {
   }
 
   guardarReporte() {
-    const coords = this.coordenadasSeleccionadas();
-    const texto = this.comentarioTexto().trim();
-    if (!coords || !texto) return;
+  const coords = this.coordenadasSeleccionadas();
+  const texto = this.comentarioTexto().trim();
+  if (!coords || !texto) return;
 
     const esSegura = this.tipoReporte() === 'segura';
     const color = esSegura ? '#16a34a' : '#dc2626';
@@ -103,7 +108,9 @@ export class App implements OnInit {
     };
 
     this.reportes.update(lista => [...lista, nuevoReporte]);
+    this.coordenadasSeleccionadas.set(null); // <-- Quita el indicador temporal
     this.modalAbierto.set(false);
+    
   }
 
   // Abrir ventana con el comentario al tocar un círculo existente
@@ -113,6 +120,7 @@ export class App implements OnInit {
   }
 
   cerrarModal() {
+    this.coordenadasSeleccionadas.set(null); // <-- Quita el indicador temporal
     this.modalAbierto.set(false);
   }
 }

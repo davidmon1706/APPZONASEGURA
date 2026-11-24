@@ -15,9 +15,21 @@
     (mapClick)="onMapClick($event)">
 
     <!-- Marcador de ubicación actual del usuario -->
+    @    <!-- Marcador de ubicación actual del usuario -->
     @if (ubicacionUsuario()) {
       <map-marker [position]="ubicacionUsuario()!" title="Estás aquí"></map-marker>
     }
+
+    <!-- Indicador temporal del punto seleccionado -->
+    @if (coordenadasSeleccionadas()) {
+      <map-marker
+        [position]="coordenadasSeleccionadas()!"
+        [options]="marcadorSeleccionOptions">
+      </map-marker>
+    }
+
+    <!-- Círculos y marcadores de zonas reportadas -->
+
 
     <!-- Círculos y marcadores de zonas reportadas -->
     @for (rep of reportes(); track rep.id) {
