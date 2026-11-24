@@ -1,14 +1,54 @@
 <div class="contenedor-app">
   <!-- Barra superior flotante -->
   <header class="barra-superior">
-    <h1>Mapa Ciudadano</h1>
-    <p>Toca cualquier punto del mapa para reportar una zona</p>
+    <h1>Zona Segura</h1>
+    <p>Toca cualquier calle en el mapa para reportar una zona</p>
   </header>
 
-  <!-- Contenedor del Mapa -->
-  <div id="map"></div>
+  <!-- Mapa de Google -->
+  <google-map
+    height="100%"
+    width="100%"
+    [center]="center()"
+    [zoom]="zoom()"
+    [options]="mapOptions"
+    (mapClick)="onMapClick($event)">
 
-  <!-- Panel inferior (Modal) para agregar comentario -->
+    <!-- Marcador de ubicación actual del usuario -->
+    @if (ubicacionUsuario()) {
+      <map-marker [position]="ubicacionUsuario()!" title="Estás aquí"></map-marker>
+    }
+
+    <!-- Círculos y marcadores de zonas reportadas -->
+    @for (rep of reportes(); track rep.id) {
+      <map-circle
+        [center]="rep.position"
+        [options]="rep.circleOptions"
+        (circleClick)="abrirInfoReporte(rep, markerRef)">
+      </map-circle>
+
+      <map-marker
+        #markerRef="mapMarker"
+        [position]="rep.position"
+        (mapClick)="abrirInfoReporte(rep, markerRef)">
+      </map-marker>
+    }
+
+    <!-- Ventana emergente al tocar un reporte -->
+    <map-info-window>
+      @if (reporteActivo()) {
+        <div style="font-family: sans-serif; max-width: 200px;">
+          <strong [style.color]="reporteActivo()!.tipo === 'segura' ? '#16a34a' : '#dc2626'">
+            {{ reporteActivo()!.tipo === 'segura' ? '✅ Zona Segura' : '⚠️ Zona Insegura' }}
+          </strong>
+          <p style="margin: 6px 0; font-size: 0.9rem;">{{ reporteActivo()!.comentario }}</p>
+          <small style="color: #666;">Reportado a las {{ reporteActivo()!.fecha }}</small>
+        </div>
+      }
+    </map-info-window>
+  </google-map>
+
+  <!-- Panel inferior para crear reporte (igual que antes) -->
   @if (modalAbierto()) {
     <div class="panel-reporte">
       <div class="panel-header">
@@ -16,7 +56,6 @@
         <button class="btn-cerrar" (click)="cerrarModal()">✕</button>
       </div>
 
-      <!-- Selector de tipo de zona -->
       <div class="selector-tipo">
         <button
           type="button"
@@ -33,10 +72,9 @@
         </button>
       </div>
 
-      <!-- Campo de comentario -->
       <textarea
         rows="3"
-        placeholder="Ej: Calle bien iluminada y con vigilancia, o falta alumbrado en la noche..."
+        placeholder="Escribe tu comentario sobre esta zona..."
         [ngModel]="comentarioTexto()"
         (ngModelChange)="comentarioTexto.set($event)">
       </textarea>
