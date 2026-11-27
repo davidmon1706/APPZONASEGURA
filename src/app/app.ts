@@ -2,6 +2,7 @@ import { Component, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GoogleMap, MapCircle, MapInfoWindow, MapMarker } from '@angular/google-maps';
+import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 
 interface ZonaReporte {
@@ -11,6 +12,7 @@ interface ZonaReporte {
   comentario: string;
   fecha: string;
   circleOptions: google.maps.CircleOptions;
+  markerOptions: google.maps.MarkerOptions;
 }
 
 @Component({
@@ -21,20 +23,29 @@ interface ZonaReporte {
   styleUrl: './app.css'
 })
 export class App implements OnInit {
-  @ViewChild(MapInfoWindow) infoWindow!: MapInfoWindow;
+  @ViewChild(MapInfoWindow) infoWindow?: MapInfoWindow;
+
+  readonly mapsDisponible = signal(typeof google !== 'undefined' && Boolean(google.maps));
 
   // Configuración inicial del mapa
   center = signal<google.maps.LatLngLiteral>({ lat: 5.8268, lng: -73.0333 }); // Ej. Duitama por defecto
   zoom = signal(15);
-  
+
   mapOptions: google.maps.MapOptions = {
     disableDefaultUI: true, // Oculta botones innecesarios para verse limpia como app móvil
     zoomControl: false,
     clickableIcons: false   // Evita que al tocar tiendas se abran popups de Google y estorben
   };
+
+  marcadorUsuarioOptions: google.maps.MarkerOptions = {
+    icon: 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+  };
+
   marcadorSeleccionOptions: google.maps.MarkerOptions = {
-  animation: google.maps.Animation.DROP,
-  icon: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png' // Pin azul para distinguirlo
+    ...(typeof google !== 'undefined' && google.maps?.Animation
+      ? { animation: google.maps.Animation.DROP }
+      : {}),
+    icon: 'https://maps.google.com/mapfiles/ms/icons/yellow-dot.png'
   };
 
 
@@ -57,6 +68,16 @@ export class App implements OnInit {
 
   private async obtenerUbicacionGPS() {
     try {
+      if (Capacitor.isNativePlatform()) {
+        const permisos = await Geolocation.checkPermissions();
+        if (permisos.location !== 'granted' && permisos.coarseLocation !== 'granted') {
+          const solicitados = await Geolocation.requestPermissions();
+          if (solicitados.location !== 'granted' && solicitados.coarseLocation !== 'granted') {
+            return;
+          }
+        }
+      }
+
       const posicion = await Geolocation.getCurrentPosition({
         enableHighAccuracy: true,
         timeout: 5000
@@ -75,7 +96,7 @@ export class App implements OnInit {
   // Al tocar cualquier punto en Google Maps
   onMapClick(event: google.maps.MapMouseEvent) {
     if (!event.latLng) return;
-    
+
     this.coordenadasSeleccionadas.set({
       lat: event.latLng.lat(),
       lng: event.latLng.lng()
@@ -85,9 +106,9 @@ export class App implements OnInit {
   }
 
   guardarReporte() {
-  const coords = this.coordenadasSeleccionadas();
-  const texto = this.comentarioTexto().trim();
-  if (!coords || !texto) return;
+    const coords = this.coordenadasSeleccionadas();
+    const texto = this.comentarioTexto().trim();
+    if (!coords || !texto) return;
 
     const esSegura = this.tipoReporte() === 'segura';
     const color = esSegura ? '#16a34a' : '#dc2626';
@@ -104,19 +125,23 @@ export class App implements OnInit {
         strokeColor: color,
         strokeWeight: 2,
         radius: 80 // Radio de 80 metros
+      },
+      markerOptions: {
+        icon: esSegura
+          ? 'https://maps.google.com/mapfiles/ms/icons/green-dot.png'
+          : 'https://maps.google.com/mapfiles/ms/icons/red-dot.png'
       }
     };
 
     this.reportes.update(lista => [...lista, nuevoReporte]);
     this.coordenadasSeleccionadas.set(null); // <-- Quita el indicador temporal
     this.modalAbierto.set(false);
-    
   }
 
   // Abrir ventana con el comentario al tocar un círculo existente
   abrirInfoReporte(reporte: ZonaReporte, marker: MapMarker) {
     this.reporteActivo.set(reporte);
-    this.infoWindow.open(marker);
+    this.infoWindow?.open(marker);
   }
 
   cerrarModal() {

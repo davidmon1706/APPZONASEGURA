@@ -6,59 +6,66 @@
   </header>
 
   <!-- Mapa de Google -->
-  <google-map
-    height="100%"
-    width="100%"
-    [center]="center()"
-    [zoom]="zoom()"
-    [options]="mapOptions"
-    (mapClick)="onMapClick($event)">
+  @if (mapsDisponible()) {
+    <google-map
+      height="100%"
+      width="100%"
+      [center]="center()"
+      [zoom]="zoom()"
+      [options]="mapOptions"
+      (mapClick)="onMapClick($event)">
 
-    <!-- Marcador de ubicación actual del usuario -->
-    @    <!-- Marcador de ubicación actual del usuario -->
-    @if (ubicacionUsuario()) {
-      <map-marker [position]="ubicacionUsuario()!" title="Estás aquí"></map-marker>
-    }
-
-    <!-- Indicador temporal del punto seleccionado -->
-    @if (coordenadasSeleccionadas()) {
-      <map-marker
-        [position]="coordenadasSeleccionadas()!"
-        [options]="marcadorSeleccionOptions">
-      </map-marker>
-    }
-
-    <!-- Círculos y marcadores de zonas reportadas -->
-
-
-    <!-- Círculos y marcadores de zonas reportadas -->
-    @for (rep of reportes(); track rep.id) {
-      <map-circle
-        [center]="rep.position"
-        [options]="rep.circleOptions"
-        (circleClick)="abrirInfoReporte(rep, markerRef)">
-      </map-circle>
-
-      <map-marker
-        #markerRef="mapMarker"
-        [position]="rep.position"
-        (mapClick)="abrirInfoReporte(rep, markerRef)">
-      </map-marker>
-    }
-
-    <!-- Ventana emergente al tocar un reporte -->
-    <map-info-window>
-      @if (reporteActivo()) {
-        <div style="font-family: sans-serif; max-width: 200px;">
-          <strong [style.color]="reporteActivo()!.tipo === 'segura' ? '#16a34a' : '#dc2626'">
-            {{ reporteActivo()!.tipo === 'segura' ? '✅ Zona Segura' : '⚠️ Zona Insegura' }}
-          </strong>
-          <p style="margin: 6px 0; font-size: 0.9rem;">{{ reporteActivo()!.comentario }}</p>
-          <small style="color: #666;">Reportado a las {{ reporteActivo()!.fecha }}</small>
-        </div>
+      <!-- Marcador de ubicación actual del usuario -->
+      @if (ubicacionUsuario()) {
+        <map-marker
+          [position]="ubicacionUsuario()!"
+          [options]="marcadorUsuarioOptions"
+          title="Estás aquí">
+        </map-marker>
       }
-    </map-info-window>
-  </google-map>
+
+      <!-- Indicador temporal del punto seleccionado -->
+      @if (coordenadasSeleccionadas()) {
+        <map-marker
+          [position]="coordenadasSeleccionadas()!"
+          [options]="marcadorSeleccionOptions">
+        </map-marker>
+      }
+
+      <!-- Círculos y marcadores de zonas reportadas -->
+      @for (rep of reportes(); track rep.id) {
+        <map-circle
+          [center]="rep.position"
+          [options]="rep.circleOptions"
+          (circleClick)="abrirInfoReporte(rep, markerRef)">
+        </map-circle>
+
+        <map-marker
+          #markerRef="mapMarker"
+          [position]="rep.position"
+          [options]="rep.markerOptions"
+          (mapClick)="abrirInfoReporte(rep, markerRef)">
+        </map-marker>
+      }
+
+      <!-- Ventana emergente al tocar un reporte -->
+      <map-info-window>
+        @if (reporteActivo()) {
+          <div style="font-family: sans-serif; max-width: 200px;">
+            <strong [style.color]="reporteActivo()!.tipo === 'segura' ? '#16a34a' : '#dc2626'">
+              {{ reporteActivo()!.tipo === 'segura' ? '✅ Zona Segura' : '⚠️ Zona Insegura' }}
+            </strong>
+            <p style="margin: 6px 0; font-size: 0.9rem;">{{ reporteActivo()!.comentario }}</p>
+            <small style="color: #666;">Reportado a las {{ reporteActivo()!.fecha }}</small>
+          </div>
+        }
+      </map-info-window>
+    </google-map>
+  } @else {
+    <div class="mapa-fallback">
+      <p>No se pudo cargar Google Maps. Verifica tu conexión a internet e intenta de nuevo.</p>
+    </div>
+  }
 
   <!-- Panel inferior para crear reporte (igual que antes) -->
   @if (modalAbierto()) {
