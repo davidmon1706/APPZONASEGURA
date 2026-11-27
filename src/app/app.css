@@ -19,12 +19,20 @@
   color: #374151;
 }
 
-.barra-superior {
+.cabecera-flotante {
   position: absolute;
   top: calc(16px + env(safe-area-inset-top));
   left: 16px;
   right: 16px;
   z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.barra-superior {
+  pointer-events: auto;
   background: rgba(255, 255, 255, 0.95);
   padding: 12px 16px;
   border-radius: 12px;
@@ -42,10 +50,15 @@
   font-size: 0.85rem;
   color: #4b5563;
 }
+
 .barra-busqueda {
+  pointer-events: auto;
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 8px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .barra-busqueda input {

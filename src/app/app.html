@@ -1,9 +1,11 @@
 <div class="contenedor-app">
-  <!-- Barra superior flotante -->
-  <header class="barra-superior">
-    <h1>Zona Segura</h1>
-    <p>Toca cualquier calle en el mapa para reportar una zona</p>
-    
+  <!-- Barra superior y buscador flotantes -->
+  <div class="cabecera-flotante">
+    <header class="barra-superior">
+      <h1>Zona Segura</h1>
+      <p>Toca cualquier calle en el mapa para reportar una zona</p>
+    </header>
+
     <form class="barra-busqueda" (ngSubmit)="buscarDireccion()">
       <input
         #busquedaInput
@@ -14,7 +16,7 @@
         (ngModelChange)="textoBusqueda.set($event)" />
       <button type="submit" [disabled]="!textoBusqueda().trim()">Buscar</button>
     </form>
-  </header>
+  </div>
 
   <!-- Mapa de Google -->
   @if (mapsDisponible()) {
