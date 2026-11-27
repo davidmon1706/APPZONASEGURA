@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, NgZone, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GoogleMap, MapCircle, MapInfoWindow, MapMarker } from '@angular/google-maps';
@@ -22,14 +22,18 @@ interface ZonaReporte {
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class App implements OnInit {
+export class App implements OnInit, AfterViewInit {
+  private readonly ngZone = inject(NgZone);
+
   @ViewChild(MapInfoWindow) infoWindow?: MapInfoWindow;
+  @ViewChild('busquedaInput') busquedaInput?: ElementRef<HTMLInputElement>;
 
   readonly mapsDisponible = signal(typeof google !== 'undefined' && Boolean(google.maps));
 
   // Configuración inicial del mapa
   center = signal<google.maps.LatLngLiteral>({ lat: 5.8268, lng: -73.0333 }); // Ej. Duitama por defecto
   zoom = signal(15);
+  textoBusqueda = signal('');
 
   mapOptions: google.maps.MapOptions = {
     disableDefaultUI: true, // Oculta botones innecesarios para verse limpia como app móvil
@@ -38,7 +42,7 @@ export class App implements OnInit {
   };
 
   marcadorUsuarioOptions: google.maps.MarkerOptions = {
-    icon: 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+    icon: 'https://maps.google.com/mapfiles/ms/icons/red-dot.png'
   };
 
   marcadorSeleccionOptions: google.maps.MarkerOptions = {
@@ -64,6 +68,33 @@ export class App implements OnInit {
 
   async ngOnInit() {
     await this.obtenerUbicacionGPS();
+  }
+
+  ngAfterViewInit() {
+    this.inicializarAutocompletado();
+  }
+
+  private inicializarAutocompletado() {
+    const input = this.busquedaInput?.nativeElement;
+    if (!input || !this.mapsDisponible() || !google.maps.places?.Autocomplete) {
+      return;
+    }
+
+    const autocomplete = new google.maps.places.Autocomplete(input, {
+      fields: ['geometry', 'formatted_address', 'name']
+    });
+
+    autocomplete.addListener('place_changed', () => {
+      const place = autocomplete.getPlace();
+      const location = place.geometry?.location;
+      if (!location) return;
+
+      this.ngZone.run(() => {
+        this.center.set({ lat: location.lat(), lng: location.lng() });
+        this.zoom.set(16);
+        this.textoBusqueda.set(place.formatted_address ?? place.name ?? input.value);
+      });
+    });
   }
 
   private async obtenerUbicacionGPS() {
@@ -105,6 +136,23 @@ export class App implements OnInit {
     this.modalAbierto.set(true);
   }
 
+  buscarDireccion() {
+    const consulta = this.textoBusqueda().trim();
+    if (!consulta || !this.mapsDisponible()) return;
+
+    const geocoder = new google.maps.Geocoder();
+    geocoder.geocode({ address: consulta }, (results, status) => {
+      this.ngZone.run(() => {
+        if (status === 'OK' && results?.[0]?.geometry?.location) {
+          const loc = results[0].geometry.location;
+          this.center.set({ lat: loc.lat(), lng: loc.lng() });
+          this.zoom.set(16);
+        } else {
+          console.warn('No se encontró la dirección:', status);
+        }
+      });
+    });
+  }
   guardarReporte() {
     const coords = this.coordenadasSeleccionadas();
     const texto = this.comentarioTexto().trim();

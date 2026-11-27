@@ -3,6 +3,17 @@
   <header class="barra-superior">
     <h1>Zona Segura</h1>
     <p>Toca cualquier calle en el mapa para reportar una zona</p>
+    
+    <form class="barra-busqueda" (ngSubmit)="buscarDireccion()">
+      <input
+        #busquedaInput
+        type="search"
+        name="busqueda"
+        placeholder="Buscar calle, barrio o lugar..."
+        [ngModel]="textoBusqueda()"
+        (ngModelChange)="textoBusqueda.set($event)" />
+      <button type="submit" [disabled]="!textoBusqueda().trim()">Buscar</button>
+    </form>
   </header>
 
   <!-- Mapa de Google -->

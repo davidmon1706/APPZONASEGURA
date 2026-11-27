@@ -42,6 +42,35 @@
   font-size: 0.85rem;
   color: #4b5563;
 }
+.barra-busqueda {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.barra-busqueda input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.barra-busqueda button {
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: #111827;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.barra-busqueda button:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
 
 .panel-reporte {
   position: absolute;
