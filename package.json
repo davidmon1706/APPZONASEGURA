@@ -22,6 +22,8 @@
     "@capacitor/core": "^8.6.2",
     "@capacitor/geolocation": "^8.2.5",
     "@capacitor/ios": "^8.6.2",
+    "@ionic/angular": "^9.0.14",
+    "ionicons": "^8.1.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

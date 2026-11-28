@@ -1,122 +1,235 @@
-<div class="contenedor-app">
-  <!-- Barra superior y buscador flotantes -->
-  <div class="cabecera-flotante">
+<ion-app>
+  <div class="contenedor-app">
+    <!-- Barra superior flotante -->
     <header class="barra-superior">
       <h1>Zona Segura</h1>
       <p>Toca cualquier calle en el mapa para reportar una zona</p>
     </header>
 
-    <form class="barra-busqueda" (ngSubmit)="buscarDireccion()">
-      <input
-        #busquedaInput
-        type="search"
-        name="busqueda"
-        placeholder="Buscar calle, barrio o lugar..."
-        [ngModel]="textoBusqueda()"
-        (ngModelChange)="textoBusqueda.set($event)" />
-      <button type="submit" [disabled]="!textoBusqueda().trim()">Buscar</button>
-    </form>
-  </div>
+    <!-- Mapa de Google -->
+    @if (mapsDisponible()) {
+      <google-map
+        height="100%"
+        width="100%"
+        [center]="center()"
+        [zoom]="zoom()"
+        [options]="mapOptions"
+        (mapClick)="onMapClick($event)">
 
-  <!-- Mapa de Google -->
-  @if (mapsDisponible()) {
-    <google-map
-      height="100%"
-      width="100%"
-      [center]="center()"
-      [zoom]="zoom()"
-      [options]="mapOptions"
-      (mapClick)="onMapClick($event)">
-
-      <!-- Marcador de ubicación actual del usuario -->
-      @if (ubicacionUsuario()) {
-        <map-marker
-          [position]="ubicacionUsuario()!"
-          [options]="marcadorUsuarioOptions"
-          title="Estás aquí">
-        </map-marker>
-      }
-
-      <!-- Indicador temporal del punto seleccionado -->
-      @if (coordenadasSeleccionadas()) {
-        <map-marker
-          [position]="coordenadasSeleccionadas()!"
-          [options]="marcadorSeleccionOptions">
-        </map-marker>
-      }
-
-      <!-- Círculos y marcadores de zonas reportadas -->
-      @for (rep of reportes(); track rep.id) {
-        <map-circle
-          [center]="rep.position"
-          [options]="rep.circleOptions"
-          (circleClick)="abrirInfoReporte(rep, markerRef)">
-        </map-circle>
-
-        <map-marker
-          #markerRef="mapMarker"
-          [position]="rep.position"
-          [options]="rep.markerOptions"
-          (mapClick)="abrirInfoReporte(rep, markerRef)">
-        </map-marker>
-      }
-
-      <!-- Ventana emergente al tocar un reporte -->
-      <map-info-window>
-        @if (reporteActivo()) {
-          <div style="font-family: sans-serif; max-width: 200px;">
-            <strong [style.color]="reporteActivo()!.tipo === 'segura' ? '#16a34a' : '#dc2626'">
-              {{ reporteActivo()!.tipo === 'segura' ? '✅ Zona Segura' : '⚠️ Zona Insegura' }}
-            </strong>
-            <p style="margin: 6px 0; font-size: 0.9rem;">{{ reporteActivo()!.comentario }}</p>
-            <small style="color: #666;">Reportado a las {{ reporteActivo()!.fecha }}</small>
-          </div>
+        <!-- Marcador de ubicación actual del usuario -->
+        @if (ubicacionUsuario()) {
+          <map-marker
+            [position]="ubicacionUsuario()!"
+            [options]="marcadorUsuarioOptions"
+            title="Estás aquí">
+          </map-marker>
         }
-      </map-info-window>
-    </google-map>
-  } @else {
-    <div class="mapa-fallback">
-      <p>No se pudo cargar Google Maps. Verifica tu conexión a internet e intenta de nuevo.</p>
-    </div>
-  }
 
-  <!-- Panel inferior para crear reporte (igual que antes) -->
-  @if (modalAbierto()) {
-    <div class="panel-reporte">
-      <div class="panel-header">
-        <h3>Reportar esta ubicación</h3>
-        <button class="btn-cerrar" (click)="cerrarModal()">✕</button>
+        <!-- Indicador temporal del punto seleccionado -->
+        @if (coordenadasSeleccionadas()) {
+          <map-marker
+            [position]="coordenadasSeleccionadas()!"
+            [options]="marcadorSeleccionOptions">
+          </map-marker>
+        }
+
+        <!-- Círculos y marcadores de zonas reportadas -->
+        @for (rep of reportesFiltrados(); track rep.id) {
+          <map-circle
+            [center]="rep.position"
+            [options]="rep.circleOptions"
+            (circleClick)="abrirInfoReporte(rep, markerRef)">
+          </map-circle>
+
+          <map-marker
+            #markerRef="mapMarker"
+            [position]="rep.position"
+            [options]="rep.markerOptions"
+            (mapClick)="abrirInfoReporte(rep, markerRef)">
+          </map-marker>
+        }
+
+        <!-- Ventana emergente al tocar un reporte -->
+        <map-info-window>
+          @if (reporteActivo()) {
+            <div style="font-family: sans-serif; max-width: 200px;">
+              <strong [style.color]="reporteActivo()!.tipo === 'segura' ? '#16a34a' : '#dc2626'">
+                {{ reporteActivo()!.tipo === 'segura' ? '✅ Zona Segura' : '⚠️ Zona Insegura' }}
+              </strong>
+              <p style="margin: 6px 0; font-size: 0.9rem;">{{ reporteActivo()!.comentario }}</p>
+              <small style="color: #666;">Reportado a las {{ reporteActivo()!.fecha }}</small>
+            </div>
+          }
+        </map-info-window>
+      </google-map>
+    } @else {
+      <div class="mapa-fallback">
+        <p>No se pudo cargar Google Maps. Verifica tu conexión a internet e intenta de nuevo.</p>
       </div>
+    }
 
-      <div class="selector-tipo">
+    <!-- Controles flotantes del mapa (zoom + GPS), estilo Waze -->
+    @if (!modalAbierto()) {
+      <div class="controles-mapa">
+        <div class="grupo-zoom">
+          <button type="button" aria-label="Acercar" (click)="acercar()">
+            <ion-icon name="add-outline"></ion-icon>
+          </button>
+          <span class="divisor-zoom"></span>
+          <button type="button" aria-label="Alejar" (click)="alejar()">
+            <ion-icon name="remove-outline"></ion-icon>
+          </button>
+        </div>
+
         <button
           type="button"
-          [class.activo-segura]="tipoReporte() === 'segura'"
-          (click)="tipoReporte.set('segura')">
-          ✅ Zona Segura
-        </button>
-
-        <button
-          type="button"
-          [class.activo-insegura]="tipoReporte() === 'insegura'"
-          (click)="tipoReporte.set('insegura')">
-          ⚠️ Zona Insegura
+          class="btn-ubicacion"
+          aria-label="Centrar en mi ubicación"
+          (click)="centrarEnMiUbicacion()">
+          <ion-icon name="locate-outline"></ion-icon>
         </button>
       </div>
+    }
 
-      <textarea
-        rows="3"
-        placeholder="Escribe tu comentario sobre esta zona..."
-        [ngModel]="comentarioTexto()"
-        (ngModelChange)="comentarioTexto.set($event)">
-      </textarea>
+    <!-- Menú deslizable inferior con Ionic -->
+    <ion-modal
+      #sheetModal
+      class="sheet-menu"
+      [isOpen]="!modalAbierto()"
+      [initialBreakpoint]="0.22"
+      [breakpoints]="[0.22, 0.55, 0.88]"
+      [backdropDismiss]="false"
+      [backdropBreakpoint]="0.55"
+      [canDismiss]="false"
+      [handle]="true"
+      (didPresent)="inicializarAutocompletado()">
+      <ng-template>
+        <ion-content class="sheet-contenido">
+          <form class="barra-busqueda" (ngSubmit)="buscarDireccion()">
+            <ion-icon name="search-outline" class="icono-busqueda"></ion-icon>
+            <input
+              #busquedaInput
+              type="search"
+              name="busqueda"
+              placeholder="Buscar calle, barrio o lugar..."
+              [ngModel]="textoBusqueda()"
+              (ngModelChange)="textoBusqueda.set($event)" />
+            <button type="submit" [disabled]="!textoBusqueda().trim()">Ir</button>
+          </form>
 
-      <button
-        class="btn-guardar"
-        [disabled]="!comentarioTexto().trim()"
-        (click)="guardarReporte()">
-        Publicar reporte en el mapa
-      </button>
-    </div>
-  }
-</div>
+          <ion-list lines="none" class="lista-accesos">
+            <ion-item
+              button
+              [class.filtro-activo]="filtroTipo() === 'todas'"
+              (click)="seleccionarFiltro('todas')">
+              <span slot="start" class="badge-icono badge-azul">
+                <ion-icon name="layers-outline"></ion-icon>
+              </span>
+              <ion-label>Todas las zonas</ion-label>
+              <ion-badge slot="end" color="medium">{{ reportes().length }}</ion-badge>
+              <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+            </ion-item>
+
+            <ion-item
+              button
+              [class.filtro-activo]="filtroTipo() === 'segura'"
+              (click)="seleccionarFiltro('segura')">
+              <span slot="start" class="badge-icono badge-verde">
+                <ion-icon name="shield-checkmark-outline"></ion-icon>
+              </span>
+              <ion-label>Zonas seguras</ion-label>
+              <ion-badge slot="end" color="success">{{ conteoSeguras() }}</ion-badge>
+              <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+            </ion-item>
+
+            <ion-item
+              button
+              [class.filtro-activo]="filtroTipo() === 'insegura'"
+              (click)="seleccionarFiltro('insegura')">
+              <span slot="start" class="badge-icono badge-rojo">
+                <ion-icon name="warning-outline"></ion-icon>
+              </span>
+              <ion-label>Zonas inseguras</ion-label>
+              <ion-badge slot="end" color="danger">{{ conteoInseguras() }}</ion-badge>
+              <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+            </ion-item>
+
+            <ion-item button (click)="centrarEnMiUbicacion()">
+              <span slot="start" class="badge-icono badge-celeste">
+                <ion-icon name="locate-outline"></ion-icon>
+              </span>
+              <ion-label>Ir a mi ubicación actual</ion-label>
+              <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+            </ion-item>
+          </ion-list>
+
+          @if (reportes().length > 0) {
+            <div class="seccion-recientes">
+              <h4>Reportes recientes</h4>
+              <ion-list lines="none" class="lista-accesos">
+                @for (rep of reportes(); track rep.id) {
+                  <ion-item button (click)="irAReporte(rep)">
+                    <span
+                      slot="start"
+                      class="badge-icono"
+                      [class.badge-verde]="rep.tipo === 'segura'"
+                      [class.badge-rojo]="rep.tipo === 'insegura'">
+                      <ion-icon
+                        [name]="rep.tipo === 'segura' ? 'shield-checkmark-outline' : 'warning-outline'">
+                      </ion-icon>
+                    </span>
+                    <ion-label>
+                      <h3>{{ rep.comentario }}</h3>
+                      <p>{{ rep.tipo === 'segura' ? 'Zona Segura' : 'Zona Insegura' }} · {{ rep.fecha }}</p>
+                    </ion-label>
+                    <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+                  </ion-item>
+                }
+              </ion-list>
+            </div>
+          }
+        </ion-content>
+      </ng-template>
+    </ion-modal>
+
+    <!-- Panel inferior para crear reporte -->
+    @if (modalAbierto()) {
+      <div class="panel-reporte">
+        <div class="panel-header">
+          <h3>Reportar esta ubicación</h3>
+          <button class="btn-cerrar" (click)="cerrarModal()">✕</button>
+        </div>
+
+        <div class="selector-tipo">
+          <button
+            type="button"
+            [class.activo-segura]="tipoReporte() === 'segura'"
+            (click)="tipoReporte.set('segura')">
+            ✅ Zona Segura
+          </button>
+
+          <button
+            type="button"
+            [class.activo-insegura]="tipoReporte() === 'insegura'"
+            (click)="tipoReporte.set('insegura')">
+            ⚠️ Zona Insegura
+          </button>
+        </div>
+
+        <textarea
+          rows="3"
+          placeholder="Escribe tu comentario sobre esta zona..."
+          [ngModel]="comentarioTexto()"
+          (ngModelChange)="comentarioTexto.set($event)">
+        </textarea>
+
+        <button
+          class="btn-guardar"
+          [disabled]="!comentarioTexto().trim()"
+          (click)="guardarReporte()">
+          Publicar reporte en el mapa
+        </button>
+      </div>
+    }
+  </div>
+</ion-app>

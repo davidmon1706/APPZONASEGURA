@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { provideIonicAngular } from '@ionic/angular';
 import { App } from './app';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
+      providers: [provideIonicAngular()]
     }).compileComponents();
   });
 
@@ -37,5 +39,30 @@ describe('App', () => {
     expect(app.reportes()[0].comentario).toBe('Calle bien iluminada');
     expect(app.modalAbierto()).toBe(false);
     expect(app.coordenadasSeleccionadas()).toBeNull();
+  });
+
+  it('should filter reports and adjust zoom within bounds', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.coordenadasSeleccionadas.set({ lat: 5.8268, lng: -73.0333 });
+    app.tipoReporte.set('segura');
+    app.comentarioTexto.set('Parque iluminado');
+    app.guardarReporte();
+
+    app.coordenadasSeleccionadas.set({ lat: 5.827, lng: -73.034 });
+    app.tipoReporte.set('insegura');
+    app.comentarioTexto.set('Esquina oscura');
+    app.guardarReporte();
+
+    await app.seleccionarFiltro('segura');
+    expect(app.reportesFiltrados().length).toBe(1);
+    expect(app.reportesFiltrados()[0].tipo).toBe('segura');
+
+    const zoomInicial = app.zoom();
+    app.acercar();
+    expect(app.zoom()).toBe(zoomInicial + 1);
+    app.alejar();
+    expect(app.zoom()).toBe(zoomInicial);
   });
 });

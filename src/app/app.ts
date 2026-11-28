@@ -1,9 +1,32 @@
-import { AfterViewInit, Component, ElementRef, inject, NgZone, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, NgZone, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GoogleMap, MapCircle, MapInfoWindow, MapMarker } from '@angular/google-maps';
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
+import {
+  IonApp,
+  IonBadge,
+  IonContent,
+  IonIcon,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonModal
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import {
+  addOutline,
+  chevronForwardOutline,
+  layersOutline,
+  locateOutline,
+  removeOutline,
+  searchOutline,
+  shieldCheckmarkOutline,
+  warningOutline
+} from 'ionicons/icons';
+
+type FiltroZona = 'todas' | 'segura' | 'insegura';
 
 interface ZonaReporte {
   id: number;
@@ -18,14 +41,32 @@ interface ZonaReporte {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, GoogleMap, MapCircle, MapInfoWindow, MapMarker],
+  imports: [
+    CommonModule,
+    FormsModule,
+    GoogleMap,
+    MapCircle,
+    MapInfoWindow,
+    MapMarker,
+    IonApp,
+    IonContent,
+    IonModal,
+    IonIcon,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonBadge
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class App implements OnInit, AfterViewInit {
+export class App implements OnInit {
   private readonly ngZone = inject(NgZone);
+  private inputConAutocomplete: HTMLInputElement | null = null;
 
+  @ViewChild(GoogleMap) mapa?: GoogleMap;
   @ViewChild(MapInfoWindow) infoWindow?: MapInfoWindow;
+  @ViewChild('sheetModal') sheetModal?: IonModal;
   @ViewChild('busquedaInput') busquedaInput?: ElementRef<HTMLInputElement>;
 
   readonly mapsDisponible = signal(typeof google !== 'undefined' && Boolean(google.maps));
@@ -52,7 +93,6 @@ export class App implements OnInit, AfterViewInit {
     icon: 'https://maps.google.com/mapfiles/ms/icons/yellow-dot.png'
   };
 
-
   // Ubicación del usuario
   ubicacionUsuario = signal<google.maps.LatLngLiteral | null>(null);
 
@@ -62,23 +102,43 @@ export class App implements OnInit, AfterViewInit {
   tipoReporte = signal<'segura' | 'insegura'>('insegura');
   comentarioTexto = signal('');
 
-  // Reportes guardados y reporte seleccionado para ver su comentario
+  // Reportes guardados, filtro activo y reporte seleccionado
   reportes = signal<ZonaReporte[]>([]);
+  filtroTipo = signal<FiltroZona>('todas');
   reporteActivo = signal<ZonaReporte | null>(null);
+
+  readonly reportesFiltrados = computed(() => {
+    const filtro = this.filtroTipo();
+    const lista = this.reportes();
+    return filtro === 'todas' ? lista : lista.filter(r => r.tipo === filtro);
+  });
+
+  readonly conteoSeguras = computed(() => this.reportes().filter(r => r.tipo === 'segura').length);
+  readonly conteoInseguras = computed(() => this.reportes().filter(r => r.tipo === 'insegura').length);
+
+  constructor() {
+    addIcons({
+      addOutline,
+      chevronForwardOutline,
+      layersOutline,
+      locateOutline,
+      removeOutline,
+      searchOutline,
+      shieldCheckmarkOutline,
+      warningOutline
+    });
+  }
 
   async ngOnInit() {
     await this.obtenerUbicacionGPS();
   }
 
-  ngAfterViewInit() {
-    this.inicializarAutocompletado();
-  }
-
-  private inicializarAutocompletado() {
+  inicializarAutocompletado() {
     const input = this.busquedaInput?.nativeElement;
-    if (!input || !this.mapsDisponible() || !google.maps.places?.Autocomplete) {
-      return;
-    }
+    if (!input || input === this.inputConAutocomplete) return;
+    if (!this.mapsDisponible() || !google.maps.places?.Autocomplete) return;
+
+    this.inputConAutocomplete = input;
 
     const autocomplete = new google.maps.places.Autocomplete(input, {
       fields: ['geometry', 'formatted_address', 'name']
@@ -93,6 +153,7 @@ export class App implements OnInit, AfterViewInit {
         this.center.set({ lat: location.lat(), lng: location.lng() });
         this.zoom.set(16);
         this.textoBusqueda.set(place.formatted_address ?? place.name ?? input.value);
+        void this.colapsarSheet();
       });
     });
   }
@@ -124,6 +185,43 @@ export class App implements OnInit, AfterViewInit {
     }
   }
 
+  acercar() {
+    const zoomActual = this.mapa?.getZoom() ?? this.zoom();
+    this.zoom.set(Math.min(20, zoomActual + 1));
+  }
+
+  alejar() {
+    const zoomActual = this.mapa?.getZoom() ?? this.zoom();
+    this.zoom.set(Math.max(3, zoomActual - 1));
+  }
+
+  async centrarEnMiUbicacion() {
+    const actual = this.ubicacionUsuario();
+    if (actual) {
+      this.center.set(actual);
+      this.zoom.set(16);
+    } else {
+      await this.obtenerUbicacionGPS();
+    }
+    await this.colapsarSheet();
+  }
+
+  async seleccionarFiltro(filtro: FiltroZona) {
+    this.filtroTipo.set(filtro);
+    await this.colapsarSheet();
+  }
+
+  async irAReporte(reporte: ZonaReporte) {
+    this.center.set(reporte.position);
+    this.zoom.set(17);
+    this.reporteActivo.set(reporte);
+    await this.colapsarSheet();
+  }
+
+  private async colapsarSheet() {
+    await this.sheetModal?.setCurrentBreakpoint(0.22);
+  }
+
   // Al tocar cualquier punto en Google Maps
   onMapClick(event: google.maps.MapMouseEvent) {
     if (!event.latLng) return;
@@ -147,12 +245,14 @@ export class App implements OnInit, AfterViewInit {
           const loc = results[0].geometry.location;
           this.center.set({ lat: loc.lat(), lng: loc.lng() });
           this.zoom.set(16);
+          void this.colapsarSheet();
         } else {
           console.warn('No se encontró la dirección:', status);
         }
       });
     });
   }
+
   guardarReporte() {
     const coords = this.coordenadasSeleccionadas();
     const texto = this.comentarioTexto().trim();
@@ -182,7 +282,7 @@ export class App implements OnInit, AfterViewInit {
     };
 
     this.reportes.update(lista => [...lista, nuevoReporte]);
-    this.coordenadasSeleccionadas.set(null); // <-- Quita el indicador temporal
+    this.coordenadasSeleccionadas.set(null);
     this.modalAbierto.set(false);
   }
 
@@ -193,7 +293,7 @@ export class App implements OnInit, AfterViewInit {
   }
 
   cerrarModal() {
-    this.coordenadasSeleccionadas.set(null); // <-- Quita el indicador temporal
+    this.coordenadasSeleccionadas.set(null);
     this.modalAbierto.set(false);
   }
 }
