@@ -17,14 +17,27 @@ import {
 import { addIcons } from 'ionicons';
 import {
   addOutline,
+  arrowBackOutline,
   chevronForwardOutline,
+  eyeOffOutline,
+  eyeOutline,
   layersOutline,
   locateOutline,
   removeOutline,
   searchOutline,
   shieldCheckmarkOutline,
+  statsChartOutline,
   warningOutline
 } from 'ionicons/icons';
+import {
+  COLORES_SEMAFORO,
+  DELITOS_ORDEN,
+  DelitoKey,
+  ETIQUETAS_SEMAFORO,
+  MunicipioSeguridad,
+  NivelSeguridad,
+  SeguridadColombiaService
+} from './services/seguridad-colombia.service';
 
 type FiltroZona = 'todas' | 'segura' | 'insegura';
 
@@ -37,6 +50,15 @@ interface ZonaReporte {
   circleOptions: google.maps.CircleOptions;
   markerOptions: google.maps.MarkerOptions;
 }
+
+interface MunicipioMapaItem {
+  data: MunicipioSeguridad;
+  position: google.maps.LatLngLiteral;
+  circleOptions: google.maps.CircleOptions;
+  markerOptions: google.maps.MarkerOptions;
+}
+
+const MAX_MUNICIPIOS_VISIBLES = 220;
 
 @Component({
   selector: 'app-root',
@@ -62,6 +84,7 @@ interface ZonaReporte {
 })
 export class App implements OnInit {
   private readonly ngZone = inject(NgZone);
+  readonly seguridadService = inject(SeguridadColombiaService);
   private inputConAutocomplete: HTMLInputElement | null = null;
 
   @ViewChild(GoogleMap) mapa?: GoogleMap;
@@ -70,6 +93,10 @@ export class App implements OnInit {
   @ViewChild('busquedaInput') busquedaInput?: ElementRef<HTMLInputElement>;
 
   readonly mapsDisponible = signal(typeof google !== 'undefined' && Boolean(google.maps));
+  readonly coloresSemaforo = COLORES_SEMAFORO;
+  readonly etiquetasSemaforo = ETIQUETAS_SEMAFORO;
+  readonly delitosOrden = DELITOS_ORDEN;
+  readonly nivelesLista: NivelSeguridad[] = ['rojo', 'amarillo', 'verde'];
 
   // Configuración inicial del mapa
   center = signal<google.maps.LatLngLiteral>({ lat: 5.8268, lng: -73.0333 }); // Ej. Duitama por defecto
@@ -83,20 +110,22 @@ export class App implements OnInit {
   };
 
   marcadorUsuarioOptions: google.maps.MarkerOptions = {
-    icon: 'https://maps.google.com/mapfiles/ms/icons/red-dot.png'
+    icon: 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+    zIndex: 5
   };
 
   marcadorSeleccionOptions: google.maps.MarkerOptions = {
     ...(typeof google !== 'undefined' && google.maps?.Animation
       ? { animation: google.maps.Animation.DROP }
       : {}),
-    icon: 'https://maps.google.com/mapfiles/ms/icons/yellow-dot.png'
+    icon: 'https://maps.google.com/mapfiles/ms/icons/yellow-dot.png',
+    zIndex: 5
   };
 
   // Ubicación del usuario
   ubicacionUsuario = signal<google.maps.LatLngLiteral | null>(null);
 
-  // Estado del formulario y selección
+  // Estado del formulario y selección de reportes de calle
   modalAbierto = signal(false);
   coordenadasSeleccionadas = signal<google.maps.LatLngLiteral | null>(null);
   tipoReporte = signal<'segura' | 'insegura'>('insegura');
@@ -107,6 +136,18 @@ export class App implements OnInit {
   filtroTipo = signal<FiltroZona>('todas');
   reporteActivo = signal<ZonaReporte | null>(null);
 
+  // Capa oficial de municipios (SafeTrip Colombia)
+  mostrarMunicipios = signal(true);
+  nivelesMunicipios = signal<Record<NivelSeguridad, boolean>>({
+    rojo: true,
+    amarillo: true,
+    verde: true
+  });
+  municipioSeleccionado = signal<MunicipioSeguridad | null>(null);
+  boundsVisibles = signal<{ north: number; south: number; east: number; west: number } | null>(
+    null
+  );
+
   readonly reportesFiltrados = computed(() => {
     const filtro = this.filtroTipo();
     const lista = this.reportes();
@@ -114,23 +155,114 @@ export class App implements OnInit {
   });
 
   readonly conteoSeguras = computed(() => this.reportes().filter(r => r.tipo === 'segura').length);
-  readonly conteoInseguras = computed(() => this.reportes().filter(r => r.tipo === 'insegura').length);
+  readonly conteoInseguras = computed(
+    () => this.reportes().filter(r => r.tipo === 'insegura').length
+  );
+
+  private readonly municipiosMapa = computed<MunicipioMapaItem[]>(() => {
+    const tieneSymbol = typeof google !== 'undefined' && Boolean(google.maps?.SymbolPath);
+    return this.seguridadService.municipios().map(m => {
+      const color = COLORES_SEMAFORO[m.nivel];
+      return {
+        data: m,
+        position: { lat: m.lat, lng: m.lon },
+        circleOptions: {
+          fillColor: color,
+          fillOpacity: 0.16,
+          strokeColor: color,
+          strokeOpacity: 0.65,
+          strokeWeight: 1.5,
+          clickable: false,
+          zIndex: 1,
+          radius: Math.max(1500, Math.min(8500, Math.round(Math.sqrt(m.poblacion) * 9)))
+        },
+        markerOptions: tieneSymbol
+          ? {
+              icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 6.5,
+                fillColor: color,
+                fillOpacity: 0.95,
+                strokeColor: '#ffffff',
+                strokeWeight: 1.8
+              },
+              zIndex: 2
+            }
+          : { zIndex: 2 }
+      };
+    });
+  });
+
+  readonly municipiosVisibles = computed<MunicipioMapaItem[]>(() => {
+    if (!this.mostrarMunicipios()) return [];
+    const niveles = this.nivelesMunicipios();
+    const bounds = this.boundsVisibles();
+    const centro = this.center();
+
+    const dentro = this.municipiosMapa().filter(item => {
+      if (!niveles[item.data.nivel]) return false;
+      const { lat, lng } = item.position;
+      if (bounds) {
+        return (
+          lat >= bounds.south - 0.25 &&
+          lat <= bounds.north + 0.25 &&
+          lng >= bounds.west - 0.25 &&
+          lng <= bounds.east + 0.25
+        );
+      }
+      return Math.abs(lat - centro.lat) <= 0.8 && Math.abs(lng - centro.lng) <= 0.8;
+    });
+
+    if (dentro.length <= MAX_MUNICIPIOS_VISIBLES) return dentro;
+
+    const ordenNivel: Record<NivelSeguridad, number> = { verde: 0, amarillo: 1, rojo: 2 };
+    return [...dentro]
+      .sort((a, b) => b.data.poblacion - a.data.poblacion)
+      .slice(0, MAX_MUNICIPIOS_VISIBLES)
+      .sort((a, b) => ordenNivel[a.data.nivel] - ordenNivel[b.data.nivel]);
+  });
+
+  readonly municipioActual = computed(() => {
+    const pos = this.ubicacionUsuario() ?? this.center();
+    return this.seguridadService.masCercano(pos.lat, pos.lng);
+  });
+
+  readonly sugerenciasMunicipios = computed(() =>
+    this.seguridadService.buscarMunicipios(this.textoBusqueda(), 5)
+  );
 
   constructor() {
     addIcons({
       addOutline,
+      arrowBackOutline,
       chevronForwardOutline,
+      eyeOffOutline,
+      eyeOutline,
       layersOutline,
       locateOutline,
       removeOutline,
       searchOutline,
       shieldCheckmarkOutline,
+      statsChartOutline,
       warningOutline
     });
   }
 
   async ngOnInit() {
-    await this.obtenerUbicacionGPS();
+    await Promise.all([this.obtenerUbicacionGPS(), this.seguridadService.cargarDatos()]);
+  }
+
+  onMapIdle() {
+    const b = this.mapa?.getBounds();
+    if (!b) return;
+    const ne = b.getNorthEast();
+    const sw = b.getSouthWest();
+    this.boundsVisibles.set({
+      north: ne.lat(),
+      south: sw.lat(),
+      east: ne.lng(),
+      west: sw.lng()
+    });
   }
 
   inicializarAutocompletado() {
@@ -211,6 +343,32 @@ export class App implements OnInit {
     await this.colapsarSheet();
   }
 
+  toggleCapaMunicipios() {
+    this.mostrarMunicipios.update(v => !v);
+  }
+
+  toggleNivelMunicipio(nivel: NivelSeguridad) {
+    this.mostrarMunicipios.set(true);
+    this.nivelesMunicipios.update(actual => ({
+      ...actual,
+      [nivel]: !actual[nivel]
+    }));
+  }
+
+  async seleccionarMunicipio(municipio: MunicipioSeguridad, centrar = false) {
+    this.municipioSeleccionado.set(municipio);
+    if (centrar) {
+      this.center.set({ lat: municipio.lat, lng: municipio.lon });
+      this.zoom.set(12);
+      this.textoBusqueda.set('');
+    }
+    await this.sheetModal?.setCurrentBreakpoint(0.55);
+  }
+
+  cerrarDetalleMunicipio() {
+    this.municipioSeleccionado.set(null);
+  }
+
   async irAReporte(reporte: ZonaReporte) {
     this.center.set(reporte.position);
     this.zoom.set(17);
@@ -220,6 +378,19 @@ export class App implements OnInit {
 
   private async colapsarSheet() {
     await this.sheetModal?.setCurrentBreakpoint(0.22);
+  }
+
+  formatearNumero(valor: number, decimales = 0): string {
+    return valor.toLocaleString('es-CO', {
+      minimumFractionDigits: decimales,
+      maximumFractionDigits: decimales
+    });
+  }
+
+  esTasaAlta(municipio: MunicipioSeguridad, delito: DelitoKey): boolean {
+    const meta = this.seguridadService.meta();
+    if (!meta) return false;
+    return municipio.tasas[delito] > meta.tasas_nacionales[delito] * 1.5;
   }
 
   // Al tocar cualquier punto en Google Maps
@@ -236,7 +407,24 @@ export class App implements OnInit {
 
   buscarDireccion() {
     const consulta = this.textoBusqueda().trim();
-    if (!consulta || !this.mapsDisponible()) return;
+    if (!consulta) return;
+
+    const normalizar = (s: string) =>
+      s
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+
+    const coincidenciaMunicipio = this.seguridadService
+      .buscarMunicipios(consulta, 5)
+      .find(m => normalizar(m.nombre) === normalizar(consulta));
+
+    if (coincidenciaMunicipio) {
+      void this.seleccionarMunicipio(coincidenciaMunicipio, true);
+      return;
+    }
+
+    if (!this.mapsDisponible()) return;
 
     const geocoder = new google.maps.Geocoder();
     geocoder.geocode({ address: consulta }, (results, status) => {
@@ -272,12 +460,14 @@ export class App implements OnInit {
         fillOpacity: 0.35,
         strokeColor: color,
         strokeWeight: 2,
+        zIndex: 3,
         radius: 80 // Radio de 80 metros
       },
       markerOptions: {
         icon: esSegura
           ? 'https://maps.google.com/mapfiles/ms/icons/green-dot.png'
-          : 'https://maps.google.com/mapfiles/ms/icons/red-dot.png'
+          : 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+        zIndex: 4
       }
     };
 

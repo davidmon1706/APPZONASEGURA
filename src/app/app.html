@@ -14,7 +14,23 @@
         [center]="center()"
         [zoom]="zoom()"
         [options]="mapOptions"
-        (mapClick)="onMapClick($event)">
+        (mapClick)="onMapClick($event)"
+        (idle)="onMapIdle()">
+
+        <!-- Capa oficial de semáforo por municipio (SafeTrip Colombia) -->
+        @for (item of municipiosVisibles(); track item.data.cod) {
+          <map-circle
+            [center]="item.position"
+            [options]="item.circleOptions">
+          </map-circle>
+
+          <map-marker
+            [position]="item.position"
+            [options]="item.markerOptions"
+            [title]="item.data.nombre + ' · ' + etiquetasSemaforo[item.data.nivel]"
+            (mapClick)="seleccionarMunicipio(item.data)">
+          </map-marker>
+        }
 
         <!-- Marcador de ubicación actual del usuario -->
         @if (ubicacionUsuario()) {
@@ -33,7 +49,7 @@
           </map-marker>
         }
 
-        <!-- Círculos y marcadores de zonas reportadas -->
+        <!-- Círculos y marcadores de zonas reportadas en calle -->
         @for (rep of reportesFiltrados(); track rep.id) {
           <map-circle
             [center]="rep.position"
@@ -68,7 +84,7 @@
       </div>
     }
 
-    <!-- Controles flotantes del mapa (zoom + GPS), estilo Waze -->
+    <!-- Controles flotantes del mapa (zoom + GPS) -->
     @if (!modalAbierto()) {
       <div class="controles-mapa">
         <div class="grupo-zoom">
@@ -111,82 +127,205 @@
               #busquedaInput
               type="search"
               name="busqueda"
-              placeholder="Buscar calle, barrio o lugar..."
+              placeholder="Buscar calle, municipio o lugar..."
               [ngModel]="textoBusqueda()"
               (ngModelChange)="textoBusqueda.set($event)" />
             <button type="submit" [disabled]="!textoBusqueda().trim()">Ir</button>
           </form>
 
-          <ion-list lines="none" class="lista-accesos">
-            <ion-item
-              button
-              [class.filtro-activo]="filtroTipo() === 'todas'"
-              (click)="seleccionarFiltro('todas')">
-              <span slot="start" class="badge-icono badge-azul">
-                <ion-icon name="layers-outline"></ion-icon>
-              </span>
-              <ion-label>Todas las zonas</ion-label>
-              <ion-badge slot="end" color="medium">{{ reportes().length }}</ion-badge>
-              <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-            </ion-item>
-
-            <ion-item
-              button
-              [class.filtro-activo]="filtroTipo() === 'segura'"
-              (click)="seleccionarFiltro('segura')">
-              <span slot="start" class="badge-icono badge-verde">
-                <ion-icon name="shield-checkmark-outline"></ion-icon>
-              </span>
-              <ion-label>Zonas seguras</ion-label>
-              <ion-badge slot="end" color="success">{{ conteoSeguras() }}</ion-badge>
-              <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-            </ion-item>
-
-            <ion-item
-              button
-              [class.filtro-activo]="filtroTipo() === 'insegura'"
-              (click)="seleccionarFiltro('insegura')">
-              <span slot="start" class="badge-icono badge-rojo">
-                <ion-icon name="warning-outline"></ion-icon>
-              </span>
-              <ion-label>Zonas inseguras</ion-label>
-              <ion-badge slot="end" color="danger">{{ conteoInseguras() }}</ion-badge>
-              <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-            </ion-item>
-
-            <ion-item button (click)="centrarEnMiUbicacion()">
-              <span slot="start" class="badge-icono badge-celeste">
-                <ion-icon name="locate-outline"></ion-icon>
-              </span>
-              <ion-label>Ir a mi ubicación actual</ion-label>
-              <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-            </ion-item>
-          </ion-list>
-
-          @if (reportes().length > 0) {
-            <div class="seccion-recientes">
-              <h4>Reportes recientes</h4>
-              <ion-list lines="none" class="lista-accesos">
-                @for (rep of reportes(); track rep.id) {
-                  <ion-item button (click)="irAReporte(rep)">
-                    <span
-                      slot="start"
-                      class="badge-icono"
-                      [class.badge-verde]="rep.tipo === 'segura'"
-                      [class.badge-rojo]="rep.tipo === 'insegura'">
-                      <ion-icon
-                        [name]="rep.tipo === 'segura' ? 'shield-checkmark-outline' : 'warning-outline'">
-                      </ion-icon>
-                    </span>
-                    <ion-label>
-                      <h3>{{ rep.comentario }}</h3>
-                      <p>{{ rep.tipo === 'segura' ? 'Zona Segura' : 'Zona Insegura' }} · {{ rep.fecha }}</p>
-                    </ion-label>
-                    <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-                  </ion-item>
-                }
-              </ion-list>
+          <!-- Coincidencias rápidas de municipios colombianos -->
+          @if (sugerenciasMunicipios().length > 0) {
+            <div class="sugerencias-municipios">
+              @for (m of sugerenciasMunicipios(); track m.cod) {
+                <button
+                  type="button"
+                  class="chip-sugerencia"
+                  (click)="seleccionarMunicipio(m, true)">
+                  <span class="punto-nivel" [style.background]="coloresSemaforo[m.nivel]"></span>
+                  <span>{{ m.nombre }}, {{ m.depto }}</span>
+                </button>
+              }
             </div>
+          }
+
+          @if (municipioSeleccionado(); as mun) {
+            <!-- Panel estadístico del municipio seleccionado -->
+            <div class="detalle-municipio">
+              <button type="button" class="btn-volver" (click)="cerrarDetalleMunicipio()">
+                <ion-icon name="arrow-back-outline"></ion-icon>
+                <span>Volver</span>
+              </button>
+
+              <div class="mun-cabecera">
+                <div>
+                  <h2>{{ mun.nombre }}</h2>
+                  <p class="mun-depto">{{ mun.depto }}</p>
+                </div>
+                <span class="insignia-nivel" [class]="'nivel-' + mun.nivel">
+                  {{ etiquetasSemaforo[mun.nivel] }}
+                </span>
+              </div>
+
+              <p class="mun-resumen">
+                Índice general: <strong>{{ formatearNumero(mun.indice, 2) }}×</strong> promedio de Colombia
+                · Población: {{ formatearNumero(mun.poblacion) }}
+              </p>
+
+              @if (mun.razones.includes('homicidio_alto')) {
+                <div class="aviso-mun">Tasa de homicidio superior a 40 por 100 mil habitantes.</div>
+              }
+              @if (mun.baja_confianza) {
+                <div class="aviso-mun">
+                  Población pequeña: pocas denuncias cambian mucho las cifras.
+                </div>
+              }
+
+              @if (seguridadService.meta(); as meta) {
+                <table class="tabla-delitos">
+                  <thead>
+                    <tr>
+                      <th>Delito (12m)</th>
+                      <th class="num">Casos</th>
+                      <th class="num">×100k</th>
+                      <th class="num">Col.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (d of delitosOrden; track d.key) {
+                      <tr>
+                        <td>{{ d.label }}</td>
+                        <td class="num">{{ formatearNumero(mun.casos[d.key]) }}</td>
+                        <td class="num" [class.tasa-alta]="esTasaAlta(mun, d.key)">
+                          {{ formatearNumero(mun.tasas[d.key], 1) }}
+                        </td>
+                        <td class="num">{{ formatearNumero(meta.tasas_nacionales[d.key], 1) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+                <p class="fuente-mun">
+                  Periodo: {{ meta.periodo.desde }} a {{ meta.periodo.hasta }} · Fuente: Policía Nacional vía datos.gov.co, DANE.
+                </p>
+              }
+            </div>
+          } @else {
+            <!-- Tarjeta del municipio actual según GPS o vista -->
+            @if (municipioActual(); as actual) {
+              <button
+                type="button"
+                class="tarjeta-municipio-actual"
+                (click)="seleccionarMunicipio(actual.municipio)">
+                <span
+                  class="punto-nivel"
+                  [style.background]="coloresSemaforo[actual.municipio.nivel]">
+                </span>
+                <div class="mun-actual-info">
+                  <small>{{ ubicacionUsuario() ? 'Tu ubicación actual' : 'Zona en vista' }}</small>
+                  <strong>{{ actual.municipio.nombre }}, {{ actual.municipio.depto }}</strong>
+                </div>
+                <span class="insignia-nivel" [class]="'nivel-' + actual.municipio.nivel">
+                  {{ etiquetasSemaforo[actual.municipio.nivel] }}
+                </span>
+                <ion-icon name="chevron-forward-outline" class="flecha-item"></ion-icon>
+              </button>
+            }
+
+            <!-- Capa oficial: semáforo municipal -->
+            <div class="bloque-semaforo">
+              <div class="bloque-titulo">
+                <span>Semáforo municipal (Colombia)</span>
+                <button type="button" class="btn-capa" (click)="toggleCapaMunicipios()">
+                  <ion-icon [name]="mostrarMunicipios() ? 'eye-outline' : 'eye-off-outline'"></ion-icon>
+                  <span>{{ mostrarMunicipios() ? 'Visible' : 'Oculto' }}</span>
+                </button>
+              </div>
+
+              <div class="chips-semaforo">
+                @for (nivel of nivelesLista; track nivel) {
+                  <button
+                    type="button"
+                    class="chip-semaforo"
+                    [class.activo]="mostrarMunicipios() && nivelesMunicipios()[nivel]"
+                    (click)="toggleNivelMunicipio(nivel)">
+                    <span class="punto-nivel" [style.background]="coloresSemaforo[nivel]"></span>
+                    <span>{{ etiquetasSemaforo[nivel] }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Filtros de reportes colaborativos de calle -->
+            <ion-list lines="none" class="lista-accesos">
+              <ion-item
+                button
+                [class.filtro-activo]="filtroTipo() === 'todas'"
+                (click)="seleccionarFiltro('todas')">
+                <span slot="start" class="badge-icono badge-azul">
+                  <ion-icon name="layers-outline"></ion-icon>
+                </span>
+                <ion-label>Todas las zonas de calle</ion-label>
+                <ion-badge slot="end" color="medium">{{ reportes().length }}</ion-badge>
+                <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+              </ion-item>
+
+              <ion-item
+                button
+                [class.filtro-activo]="filtroTipo() === 'segura'"
+                (click)="seleccionarFiltro('segura')">
+                <span slot="start" class="badge-icono badge-verde">
+                  <ion-icon name="shield-checkmark-outline"></ion-icon>
+                </span>
+                <ion-label>Zonas seguras</ion-label>
+                <ion-badge slot="end" color="success">{{ conteoSeguras() }}</ion-badge>
+                <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+              </ion-item>
+
+              <ion-item
+                button
+                [class.filtro-activo]="filtroTipo() === 'insegura'"
+                (click)="seleccionarFiltro('insegura')">
+                <span slot="start" class="badge-icono badge-rojo">
+                  <ion-icon name="warning-outline"></ion-icon>
+                </span>
+                <ion-label>Zonas inseguras</ion-label>
+                <ion-badge slot="end" color="danger">{{ conteoInseguras() }}</ion-badge>
+                <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+              </ion-item>
+
+              <ion-item button (click)="centrarEnMiUbicacion()">
+                <span slot="start" class="badge-icono badge-celeste">
+                  <ion-icon name="locate-outline"></ion-icon>
+                </span>
+                <ion-label>Ir a mi ubicación actual</ion-label>
+                <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+              </ion-item>
+            </ion-list>
+
+            @if (reportes().length > 0) {
+              <div class="seccion-recientes">
+                <h4>Reportes recientes</h4>
+                <ion-list lines="none" class="lista-accesos">
+                  @for (rep of reportes(); track rep.id) {
+                    <ion-item button (click)="irAReporte(rep)">
+                      <span
+                        slot="start"
+                        class="badge-icono"
+                        [class.badge-verde]="rep.tipo === 'segura'"
+                        [class.badge-rojo]="rep.tipo === 'insegura'">
+                        <ion-icon
+                          [name]="rep.tipo === 'segura' ? 'shield-checkmark-outline' : 'warning-outline'">
+                        </ion-icon>
+                      </span>
+                      <ion-label>
+                        <h3>{{ rep.comentario }}</h3>
+                        <p>{{ rep.tipo === 'segura' ? 'Zona Segura' : 'Zona Insegura' }} · {{ rep.fecha }}</p>
+                      </ion-label>
+                      <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
+                    </ion-item>
+                  }
+                </ion-list>
+              </div>
+            }
           }
         </ion-content>
       </ng-template>
