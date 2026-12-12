@@ -1,12 +1,63 @@
-<ion-app>
-  <div class="contenedor-app">
-    <!-- Barra superior flotante -->
-    <header class="barra-superior">
-      <h1>Zona Segura</h1>
-      <p>Toca cualquier calle en el mapa para reportar una zona</p>
-    </header>
+<div class="app-shell" [class.panel-abierto]="vistaPanel() !== null">
+  <!-- Barra superior oscura estilo Tranqui -->
+  <header class="barra">
+    <a class="marca" href="#" aria-label="Tranqui" (click)="$event.preventDefault(); cerrarPanel()">
+      <svg width="26" height="31" viewBox="0 0 52 62" aria-hidden="true">
+        <use href="#logo" />
+      </svg>
+      <span class="marca-texto">tranqui</span>
+    </a>
 
-    <!-- Mapa de Google -->
+    <form class="buscar" (ngSubmit)="buscarDireccion()">
+      <input
+        #busquedaInput
+        type="search"
+        name="busqueda"
+        autocomplete="off"
+        [placeholder]="tx().search"
+        [ngModel]="textoBusqueda()"
+        (ngModelChange)="textoBusqueda.set($event)" />
+
+      @if (sugerenciasLocalidades().length > 0 || sugerenciasMunicipios().length > 0) {
+        <div class="sugerencias-dropdown">
+          @for (loc of sugerenciasLocalidades(); track loc.feature.properties.cod) {
+            <button
+              type="button"
+              class="sugerencia-item"
+              (click)="seleccionarLocalidad(loc.feature.properties, loc.centro)">
+              <svg class="forma-mini"><use [attr.href]="'#f-' + loc.feature.properties.nivel" /></svg>
+              <span>{{ loc.feature.properties.nombre }}, Bogotá D.C.</span>
+            </button>
+          }
+          @for (m of sugerenciasMunicipios(); track m.cod) {
+            <button
+              type="button"
+              class="sugerencia-item"
+              (click)="seleccionarMunicipio(m, true)">
+              <svg class="forma-mini"><use [attr.href]="'#f-' + m.nivel" /></svg>
+              <span>{{ m.nombre }}, {{ m.depto }}</span>
+            </button>
+          }
+        </div>
+      }
+    </form>
+
+    <label class="idioma">
+      <span class="sr">Idioma / Language</span>
+      <select
+        name="idioma"
+        aria-label="Idioma"
+        [ngModel]="idioma()"
+        (ngModelChange)="cambiarIdioma($event)">
+        @for (item of idiomas; track item.code) {
+          <option [value]="item.code">{{ item.label }}</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  <!-- Área del mapa y tarjetas flotantes -->
+  <main class="area-mapa">
     @if (mapsDisponible()) {
       <google-map
         height="100%"
@@ -17,7 +68,19 @@
         (mapClick)="onMapClick($event)"
         (idle)="onMapIdle()">
 
-        <!-- Capa oficial de semáforo por municipio (SafeTrip Colombia) -->
+        <!-- Capa oficial de localidades de Bogotá (zoom >= 10) -->
+        @for (loc of bogotaVisibles(); track loc.feature.properties.cod) {
+          <map-polygon [options]="loc.polygonOptions"></map-polygon>
+
+          <map-marker
+            [position]="loc.centro"
+            [options]="loc.markerOptions"
+            [title]="loc.feature.properties.nombre + ' · ' + etiquetaNivel(loc.feature.properties.nivel)"
+            (mapClick)="seleccionarLocalidad(loc.feature.properties)">
+          </map-marker>
+        }
+
+        <!-- Capa oficial de semáforo por municipio (Colombia) -->
         @for (item of municipiosVisibles(); track item.data.cod) {
           <map-circle
             [center]="item.position"
@@ -27,7 +90,7 @@
           <map-marker
             [position]="item.position"
             [options]="item.markerOptions"
-            [title]="item.data.nombre + ' · ' + etiquetasSemaforo[item.data.nivel]"
+            [title]="item.data.nombre + ' · ' + etiquetaNivel(item.data.nivel)"
             (mapClick)="seleccionarMunicipio(item.data)">
           </map-marker>
         }
@@ -37,11 +100,11 @@
           <map-marker
             [position]="ubicacionUsuario()!"
             [options]="marcadorUsuarioOptions"
-            title="Estás aquí">
+            [title]="tx().youAreIn">
           </map-marker>
         }
 
-        <!-- Indicador temporal del punto seleccionado -->
+        <!-- Indicador temporal del punto seleccionado para reporte de calle -->
         @if (coordenadasSeleccionadas()) {
           <map-marker
             [position]="coordenadasSeleccionadas()!"
@@ -65,15 +128,15 @@
           </map-marker>
         }
 
-        <!-- Ventana emergente al tocar un reporte -->
+        <!-- Ventana emergente al tocar un reporte de calle -->
         <map-info-window>
           @if (reporteActivo()) {
-            <div style="font-family: sans-serif; max-width: 200px;">
-              <strong [style.color]="reporteActivo()!.tipo === 'segura' ? '#16a34a' : '#dc2626'">
-                {{ reporteActivo()!.tipo === 'segura' ? '✅ Zona Segura' : '⚠️ Zona Insegura' }}
+            <div style="font-family: Inter, sans-serif; max-width: 210px;">
+              <strong [style.color]="reporteActivo()!.tipo === 'segura' ? '#1e9e5a' : '#e0412f'">
+                {{ reporteActivo()!.tipo === 'segura' ? '✅ ' + tx().streetSafe : '⚠️ ' + tx().streetUnsafe }}
               </strong>
               <p style="margin: 6px 0; font-size: 0.9rem;">{{ reporteActivo()!.comentario }}</p>
-              <small style="color: #666;">Reportado a las {{ reporteActivo()!.fecha }}</small>
+              <small style="color: #56707a;">{{ reporteActivo()!.fecha }}</small>
             </div>
           }
         </map-info-window>
@@ -84,291 +147,441 @@
       </div>
     }
 
-    <!-- Controles flotantes del mapa (zoom + GPS) -->
-    @if (!modalAbierto()) {
-      <div class="controles-mapa">
-        <div class="grupo-zoom">
-          <button type="button" aria-label="Acercar" (click)="acercar()">
-            <ion-icon name="add-outline"></ion-icon>
-          </button>
-          <span class="divisor-zoom"></span>
-          <button type="button" aria-label="Alejar" (click)="alejar()">
-            <ion-icon name="remove-outline"></ion-icon>
-          </button>
-        </div>
+    <!-- Chip morado superior (Plus · gratis en beta / Acércate a Bogotá) -->
+    @if (pistaTexto()) {
+      <button
+        type="button"
+        class="chip"
+        (click)="zoomActual() < 10 ? irABogotaDetalle() : cambiarTab('plus')">
+        {{ pistaTexto() }}
+      </button>
+    }
 
+    <!-- Botones de zoom -->
+    <div class="controles-zoom">
+      <button type="button" aria-label="Acercar" (click)="acercar()">+</button>
+      <span class="divisor-zoom"></span>
+      <button type="button" aria-label="Alejar" (click)="alejar()">−</button>
+    </div>
+
+    <!-- Botón flotante turquesa: ¿Dónde estoy? -->
+    <button
+      id="btn-ubicacion"
+      type="button"
+      class="btn-flotante"
+      (click)="centrarEnMiUbicacion()">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" fill="currentColor" />
+        <path
+          d="M12 2v3M12 19v3M2 12h3M19 12h3"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round" />
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" />
+      </svg>
+      <span>{{ tx().locate }}</span>
+    </button>
+
+    <!-- Leyenda inferior izquierda -->
+    <section id="leyenda" class="tarjeta">
+      @for (nivel of nivelesLista; track nivel) {
         <button
           type="button"
-          class="btn-ubicacion"
-          aria-label="Centrar en mi ubicación"
-          (click)="centrarEnMiUbicacion()">
-          <ion-icon name="locate-outline"></ion-icon>
+          class="fila-leyenda"
+          [class.apagada]="!mostrarMunicipios() || !nivelesMunicipios()[nivel]"
+          (click)="toggleNivelMunicipio(nivel)">
+          <svg class="forma"><use [attr.href]="'#f-' + nivel" /></svg>
+          <span>{{ tx()[nivel] }}</span>
         </button>
-      </div>
-    }
+      }
 
-    <!-- Menú deslizable inferior con Ionic -->
-    <ion-modal
-      #sheetModal
-      class="sheet-menu"
-      [isOpen]="!modalAbierto()"
-      [initialBreakpoint]="0.22"
-      [breakpoints]="[0.22, 0.55, 0.88]"
-      [backdropDismiss]="false"
-      [backdropBreakpoint]="0.55"
-      [canDismiss]="false"
-      [handle]="true"
-      (didPresent)="inicializarAutocompletado()">
-      <ng-template>
-        <ion-content class="sheet-contenido">
-          <form class="barra-busqueda" (ngSubmit)="buscarDireccion()">
-            <ion-icon name="search-outline" class="icono-busqueda"></ion-icon>
-            <input
-              #busquedaInput
-              type="search"
-              name="busqueda"
-              placeholder="Buscar calle, municipio o lugar..."
-              [ngModel]="textoBusqueda()"
-              (ngModelChange)="textoBusqueda.set($event)" />
-            <button type="submit" [disabled]="!textoBusqueda().trim()">Ir</button>
-          </form>
+      @if (reportes().length > 0) {
+        <button
+          type="button"
+          class="fila-leyenda"
+          [class.apagada]="!mostrarReportesCalle()"
+          (click)="toggleReportesCalle()">
+          <span class="punto-calle"></span>
+          <span>{{ tx().streetReportsTitle }} ({{ reportes().length }})</span>
+        </button>
+      }
 
-          <!-- Coincidencias rápidas de municipios colombianos -->
-          @if (sugerenciasMunicipios().length > 0) {
-            <div class="sugerencias-municipios">
-              @for (m of sugerenciasMunicipios(); track m.cod) {
-                <button
-                  type="button"
-                  class="chip-sugerencia"
-                  (click)="seleccionarMunicipio(m, true)">
-                  <span class="punto-nivel" [style.background]="coloresSemaforo[m.nivel]"></span>
-                  <span>{{ m.nombre }}, {{ m.depto }}</span>
-                </button>
-              }
-            </div>
+      <button type="button" class="enlace" (click)="dlgInfoAbierto.set(true)">
+        {{ tx().about }}
+      </button>
+    </section>
+
+    <!-- Panel derecho en escritorio / hoja inferior en móvil -->
+    @if (vistaPanel()) {
+      <section id="panel" class="tarjeta" aria-live="polite">
+        @if (vistaPanel() === 'municipio' && municipioSeleccionado(); as mun) {
+          @if (avisoFueraColombia()) {
+            <div class="aviso">{{ tx().youAreIn }}</div>
+          } @else if (prefijoUbicacion()) {
+            <small class="prefijo-ubicacion">{{ tx().youAreIn }}</small>
           }
 
-          @if (municipioSeleccionado(); as mun) {
-            <!-- Panel estadístico del municipio seleccionado -->
-            <div class="detalle-municipio">
-              <button type="button" class="btn-volver" (click)="cerrarDetalleMunicipio()">
-                <ion-icon name="arrow-back-outline"></ion-icon>
-                <span>Volver</span>
-              </button>
-
-              <div class="mun-cabecera">
-                <div>
-                  <h2>{{ mun.nombre }}</h2>
-                  <p class="mun-depto">{{ mun.depto }}</p>
-                </div>
-                <span class="insignia-nivel" [class]="'nivel-' + mun.nivel">
-                  {{ etiquetasSemaforo[mun.nivel] }}
-                </span>
-              </div>
-
-              <p class="mun-resumen">
-                Índice general: <strong>{{ formatearNumero(mun.indice, 2) }}×</strong> promedio de Colombia
-                · Población: {{ formatearNumero(mun.poblacion) }}
-              </p>
-
-              @if (mun.razones.includes('homicidio_alto')) {
-                <div class="aviso-mun">Tasa de homicidio superior a 40 por 100 mil habitantes.</div>
-              }
-              @if (mun.baja_confianza) {
-                <div class="aviso-mun">
-                  Población pequeña: pocas denuncias cambian mucho las cifras.
-                </div>
-              }
-
-              @if (seguridadService.meta(); as meta) {
-                <table class="tabla-delitos">
-                  <thead>
-                    <tr>
-                      <th>Delito (12m)</th>
-                      <th class="num">Casos</th>
-                      <th class="num">×100k</th>
-                      <th class="num">Col.</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (d of delitosOrden; track d.key) {
-                      <tr>
-                        <td>{{ d.label }}</td>
-                        <td class="num">{{ formatearNumero(mun.casos[d.key]) }}</td>
-                        <td class="num" [class.tasa-alta]="esTasaAlta(mun, d.key)">
-                          {{ formatearNumero(mun.tasas[d.key], 1) }}
-                        </td>
-                        <td class="num">{{ formatearNumero(meta.tasas_nacionales[d.key], 1) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-                <p class="fuente-mun">
-                  Periodo: {{ meta.periodo.desde }} a {{ meta.periodo.hasta }} · Fuente: Policía Nacional vía datos.gov.co, DANE.
-                </p>
-              }
+          <div class="panel-cab">
+            <div>
+              <h2>{{ mun.nombre }}</h2>
+              <small>{{ mun.depto }}</small>
             </div>
-          } @else {
-            <!-- Tarjeta del municipio actual según GPS o vista -->
-            @if (municipioActual(); as actual) {
-              <button
-                type="button"
-                class="tarjeta-municipio-actual"
-                (click)="seleccionarMunicipio(actual.municipio)">
-                <span
-                  class="punto-nivel"
-                  [style.background]="coloresSemaforo[actual.municipio.nivel]">
-                </span>
-                <div class="mun-actual-info">
-                  <small>{{ ubicacionUsuario() ? 'Tu ubicación actual' : 'Zona en vista' }}</small>
-                  <strong>{{ actual.municipio.nombre }}, {{ actual.municipio.depto }}</strong>
-                </div>
-                <span class="insignia-nivel" [class]="'nivel-' + actual.municipio.nivel">
-                  {{ etiquetasSemaforo[actual.municipio.nivel] }}
-                </span>
-                <ion-icon name="chevron-forward-outline" class="flecha-item"></ion-icon>
-              </button>
+            <button type="button" class="cerrar" [attr.aria-label]="tx().close" (click)="cerrarPanel()">×</button>
+          </div>
+
+          <span class="insignia" [class]="mun.nivel">
+            <svg><use [attr.href]="'#f-' + mun.nivel" /></svg>
+            {{ etiquetaNivel(mun.nivel) }}
+          </span>
+
+          <p class="resumen">
+            {{ tx().timesNationalPrefix }} <b>{{ formatearNumero(mun.indice, 2) }}×</b> {{ tx().timesNationalSuffix }}<br />
+            {{ tx().population }}: {{ formatearNumero(mun.poblacion) }}
+          </p>
+
+          @if (mun.razones.includes('homicidio_alto')) {
+            <div class="aviso">{{ tx().reasonHomicidioAlto }}</div>
+          }
+          @if (mun.baja_confianza) {
+            <div class="aviso">{{ tx().lowConfidence }}</div>
+          }
+
+          @if (seguridadService.meta(); as meta) {
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ tx().crime }}</th>
+                  <th class="num">{{ tx().cases }}</th>
+                  <th class="num">{{ tx().rate }}</th>
+                  <th class="num">{{ tx().national }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of delitosOrden; track d.key) {
+                  <tr>
+                    <td>{{ tx().crimes[d.key] }}</td>
+                    <td class="num">{{ formatearNumero(mun.casos[d.key]) }}</td>
+                    <td class="num" [class.alto]="esTasaAlta(mun, d.key)">
+                      {{ formatearNumero(mun.tasas[d.key], 1) }}
+                    </td>
+                    <td class="num">{{ formatearNumero(meta.tasas_nacionales[d.key], 1) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+
+            @if (mun.cod === bogotaCodigo && seguridadService.bogota()) {
+              <p class="enlace-bogota">
+                <button type="button" class="enlace" (click)="irABogotaDetalle()">
+                  {{ tx().zoomHint }} →
+                </button>
+              </p>
             }
 
-            <!-- Capa oficial: semáforo municipal -->
-            <div class="bloque-semaforo">
-              <div class="bloque-titulo">
-                <span>Semáforo municipal (Colombia)</span>
-                <button type="button" class="btn-capa" (click)="toggleCapaMunicipios()">
-                  <ion-icon [name]="mostrarMunicipios() ? 'eye-outline' : 'eye-off-outline'"></ion-icon>
-                  <span>{{ mostrarMunicipios() ? 'Visible' : 'Oculto' }}</span>
-                </button>
-              </div>
+            <p class="pie">
+              {{ tx().periodLabel }}: {{ meta.periodo.desde }} {{ tx().periodConnector }} {{ meta.periodo.hasta }}.<br />
+              {{ tx().source }}
+            </p>
+          }
+        } @else if (vistaPanel() === 'localidad' && localidadSeleccionada(); as loc) {
+          @if (prefijoUbicacion()) {
+            <small class="prefijo-ubicacion">{{ tx().youAreIn }}</small>
+          }
 
-              <div class="chips-semaforo">
-                @for (nivel of nivelesLista; track nivel) {
-                  <button
-                    type="button"
-                    class="chip-semaforo"
-                    [class.activo]="mostrarMunicipios() && nivelesMunicipios()[nivel]"
-                    (click)="toggleNivelMunicipio(nivel)">
-                    <span class="punto-nivel" [style.background]="coloresSemaforo[nivel]"></span>
-                    <span>{{ etiquetasSemaforo[nivel] }}</span>
-                  </button>
+          <div class="panel-cab">
+            <div>
+              <h2>{{ loc.nombre }}</h2>
+              <small>Bogotá D.C. · <span class="etiqueta-plus">{{ tx().plusBeta }}</span></small>
+            </div>
+            <button type="button" class="cerrar" [attr.aria-label]="tx().close" (click)="cerrarPanel()">×</button>
+          </div>
+
+          <span class="insignia" [class]="loc.nivel">
+            <svg><use [attr.href]="'#f-' + loc.nivel" /></svg>
+            {{ etiquetaNivel(loc.nivel) }}
+          </span>
+
+          @if (loc.nivel !== 'sin_datos') {
+            <p class="resumen">
+              {{ tx().timesCityPrefix }} <b>{{ formatearNumero(loc.indice, 2) }}×</b> {{ tx().timesCitySuffix }}<br />
+              @if (loc.riesgo_principal) {
+                {{ tx().mainRisk }}: <b>{{ tx().crimes[loc.riesgo_principal] }}</b><br />
+              }
+              {{ tx().population }}: {{ formatearNumero(loc.poblacion) }}
+            </p>
+          }
+
+          @if (seguridadService.bogota(); as bogData) {
+            @if (seguridadService.tasasReferenciaBogota(); as refBog) {
+              <table>
+                <thead>
+                  <tr>
+                    <th>{{ tx().crime }}</th>
+                    <th class="num">{{ tx().cases }}</th>
+                    <th class="num">{{ tx().rate }}</th>
+                    <th class="num">{{ tx().city }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (d of delitosBogotaOrden; track d.key) {
+                    <tr>
+                      <td>{{ tx().crimes[d.key] }}</td>
+                      <td class="num">{{ formatearNumero(loc.casos[d.key]) }}</td>
+                      <td class="num" [class.alto]="esTasaAltaBogota(loc, d.key)">
+                        {{ formatearNumero(loc.tasas[d.key], 1) }}
+                      </td>
+                      <td class="num">{{ formatearNumero(refBog[d.key], 1) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+
+            <p class="pie">
+              {{ tx().periodLabel }}: {{ formatearPeriodoBogota(bogData.meta.anio, bogData.meta.mes_fin) }}.<br />
+              @for (f of bogData.meta.fuentes; track f) {
+                {{ f }}<br />
+              }
+            </p>
+          }
+        } @else if (vistaPanel() === 'sos') {
+          <div class="panel-cab">
+            <h2>{{ tx().sosTitle }}</h2>
+            <button type="button" class="cerrar" [attr.aria-label]="tx().close" (click)="cerrarPanel()">×</button>
+          </div>
+
+          <div class="lista">
+            <a class="accion" href="tel:123">
+              <span class="ico" style="background: var(--rojo)">123</span>
+              <span>
+                <b>{{ tx().call123 }}</b>
+                <small>{{ tx().call123Sub }}</small>
+              </span>
+            </a>
+
+            <button type="button" class="accion" (click)="compartirUbicacion()">
+              <span class="ico" style="background: var(--tqd)">📍</span>
+              <span>
+                <b>{{ tx().share }}</b>
+                <small>{{ estadoCompartir() || tx().shareSub }}</small>
+              </span>
+            </button>
+
+            <div class="accion desactivada">
+              <span class="ico" style="background: var(--orq)">★</span>
+              <span>
+                <b>{{ tx().checkin }}</b>
+                <small>{{ tx().checkinSub }}</small>
+              </span>
+            </div>
+          </div>
+
+          <h3 class="titulo-frases">{{ tx().phrasesTitle }}</h3>
+          <small class="sub-suave">{{ tx().phrasesSub }}</small>
+
+          @for (frase of frasesEs; track frase; let idx = $index) {
+            <div class="frase">
+              <div>
+                <b>{{ frase }}</b>
+                @if (tx().phrases; as traducidas) {
+                  <small>{{ traducidas[idx] }}</small>
                 }
               </div>
+              <button
+                type="button"
+                class="play"
+                [attr.aria-label]="'▶ ' + frase"
+                (click)="hablarFrase(frase)">
+                ▶
+              </button>
             </div>
+          }
+        } @else if (vistaPanel() === 'guia') {
+          <div class="panel-cab">
+            <h2>{{ tx().guideTitle }}</h2>
+            <button type="button" class="cerrar" [attr.aria-label]="tx().close" (click)="cerrarPanel()">×</button>
+          </div>
+          <p class="resumen">{{ tx().guideSub }}</p>
 
-            <!-- Filtros de reportes colaborativos de calle -->
-            <ion-list lines="none" class="lista-accesos">
-              <ion-item
-                button
-                [class.filtro-activo]="filtroTipo() === 'todas'"
-                (click)="seleccionarFiltro('todas')">
-                <span slot="start" class="badge-icono badge-azul">
-                  <ion-icon name="layers-outline"></ion-icon>
-                </span>
-                <ion-label>Todas las zonas de calle</ion-label>
-                <ion-badge slot="end" color="medium">{{ reportes().length }}</ion-badge>
-                <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-              </ion-item>
-
-              <ion-item
-                button
-                [class.filtro-activo]="filtroTipo() === 'segura'"
-                (click)="seleccionarFiltro('segura')">
-                <span slot="start" class="badge-icono badge-verde">
-                  <ion-icon name="shield-checkmark-outline"></ion-icon>
-                </span>
-                <ion-label>Zonas seguras</ion-label>
-                <ion-badge slot="end" color="success">{{ conteoSeguras() }}</ion-badge>
-                <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-              </ion-item>
-
-              <ion-item
-                button
-                [class.filtro-activo]="filtroTipo() === 'insegura'"
-                (click)="seleccionarFiltro('insegura')">
-                <span slot="start" class="badge-icono badge-rojo">
-                  <ion-icon name="warning-outline"></ion-icon>
-                </span>
-                <ion-label>Zonas inseguras</ion-label>
-                <ion-badge slot="end" color="danger">{{ conteoInseguras() }}</ion-badge>
-                <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-              </ion-item>
-
-              <ion-item button (click)="centrarEnMiUbicacion()">
-                <span slot="start" class="badge-icono badge-celeste">
-                  <ion-icon name="locate-outline"></ion-icon>
-                </span>
-                <ion-label>Ir a mi ubicación actual</ion-label>
-                <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-              </ion-item>
-            </ion-list>
-
-            @if (reportes().length > 0) {
-              <div class="seccion-recientes">
-                <h4>Reportes recientes</h4>
-                <ion-list lines="none" class="lista-accesos">
-                  @for (rep of reportes(); track rep.id) {
-                    <ion-item button (click)="irAReporte(rep)">
-                      <span
-                        slot="start"
-                        class="badge-icono"
-                        [class.badge-verde]="rep.tipo === 'segura'"
-                        [class.badge-rojo]="rep.tipo === 'insegura'">
-                        <ion-icon
-                          [name]="rep.tipo === 'segura' ? 'shield-checkmark-outline' : 'warning-outline'">
-                        </ion-icon>
-                      </span>
-                      <ion-label>
-                        <h3>{{ rep.comentario }}</h3>
-                        <p>{{ rep.tipo === 'segura' ? 'Zona Segura' : 'Zona Insegura' }} · {{ rep.fecha }}</p>
-                      </ion-label>
-                      <ion-icon slot="end" name="chevron-forward-outline" class="flecha-item"></ion-icon>
-                    </ion-item>
-                  }
-                </ion-list>
+          <div class="lista">
+            @for (estafa of tx().scams; track estafa[0]) {
+              <div class="estafa">
+                <b>{{ estafa[0] }}</b>
+                <p>{{ estafa[1] }}</p>
               </div>
             }
-          }
-        </ion-content>
-      </ng-template>
-    </ion-modal>
+          </div>
 
-    <!-- Panel inferior para crear reporte -->
-    @if (modalAbierto()) {
-      <div class="panel-reporte">
-        <div class="panel-header">
-          <h3>Reportar esta ubicación</h3>
-          <button class="btn-cerrar" (click)="cerrarModal()">✕</button>
-        </div>
+          <p class="pie">{{ tx().disclaimer }}</p>
+        } @else if (vistaPanel() === 'plus') {
+          <div class="panel-cab">
+            <h2>{{ tx().plusTitle }}</h2>
+            <button type="button" class="cerrar" [attr.aria-label]="tx().close" (click)="cerrarPanel()">×</button>
+          </div>
 
-        <div class="selector-tipo">
+          <ul class="check">
+            @for (feat of tx().plusFeatures; track feat) {
+              <li>{{ feat }}</li>
+            }
+          </ul>
+
+          <div class="lista">
+            <div class="precio">
+              <span>{{ tx().pass7 }}</span>
+              <b>US${{ formatearNumero(preciosPlus.pase7, 2) }}</b>
+            </div>
+            <div class="precio mejor">
+              <span>
+                {{ tx().pass30 }}<br />
+                <small class="texto-mejor">{{ tx().best }}</small>
+              </span>
+              <b>US${{ formatearNumero(preciosPlus.pase30, 2) }}</b>
+            </div>
+            <div class="precio">
+              <span>{{ tx().year }}</span>
+              <b>US${{ formatearNumero(preciosPlus.anual, 2) }}</b>
+            </div>
+            <div class="aviso">{{ tx().soon }}</div>
+          </div>
+
+          <div class="aviso aviso-host">
+            <b>{{ tx().hostCta }}</b><br />
+            {{ tx().hostSub }}
+          </div>
+        } @else if (vistaPanel() === 'reporte') {
+          <div class="panel-cab">
+            <h2>{{ tx().reportTitle }}</h2>
+            <button type="button" class="cerrar" [attr.aria-label]="tx().close" (click)="cerrarPanel()">×</button>
+          </div>
+
+          <div class="selector-tipo">
+            <button
+              type="button"
+              [class.activo-segura]="tipoReporte() === 'segura'"
+              (click)="tipoReporte.set('segura')">
+              ✅ {{ tx().streetSafe }}
+            </button>
+            <button
+              type="button"
+              [class.activo-insegura]="tipoReporte() === 'insegura'"
+              (click)="tipoReporte.set('insegura')">
+              ⚠️ {{ tx().streetUnsafe }}
+            </button>
+          </div>
+
+          <textarea
+            class="campo-reporte"
+            rows="3"
+            [placeholder]="tx().reportPlaceholder"
+            [ngModel]="comentarioTexto()"
+            (ngModelChange)="comentarioTexto.set($event)">
+          </textarea>
+
           <button
             type="button"
-            [class.activo-segura]="tipoReporte() === 'segura'"
-            (click)="tipoReporte.set('segura')">
-            ✅ Zona Segura
+            class="btn btn-guardar"
+            [disabled]="!comentarioTexto().trim()"
+            (click)="guardarReporte()">
+            {{ tx().reportSubmit }}
           </button>
-
-          <button
-            type="button"
-            [class.activo-insegura]="tipoReporte() === 'insegura'"
-            (click)="tipoReporte.set('insegura')">
-            ⚠️ Zona Insegura
-          </button>
-        </div>
-
-        <textarea
-          rows="3"
-          placeholder="Escribe tu comentario sobre esta zona..."
-          [ngModel]="comentarioTexto()"
-          (ngModelChange)="comentarioTexto.set($event)">
-        </textarea>
-
-        <button
-          class="btn-guardar"
-          [disabled]="!comentarioTexto().trim()"
-          (click)="guardarReporte()">
-          Publicar reporte en el mapa
-        </button>
-      </div>
+        }
+      </section>
     }
-  </div>
-</ion-app>
+  </main>
+
+  <!-- Barra inferior de 4 pestañas estilo Tranqui -->
+  <nav class="tabbar" aria-label="Secciones">
+    <button
+      type="button"
+      class="t-mapa"
+      [attr.aria-current]="tabActiva() === 'mapa'"
+      (click)="cambiarTab('mapa')">
+      <svg><use href="#i-mapa" /></svg>
+      <span>{{ tx().tabs.mapa }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="t-sos"
+      [attr.aria-current]="tabActiva() === 'sos'"
+      (click)="cambiarTab('sos')">
+      <svg><use href="#i-sos" /></svg>
+      <span>{{ tx().tabs.sos }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="t-guia"
+      [attr.aria-current]="tabActiva() === 'guia'"
+      (click)="cambiarTab('guia')">
+      <svg><use href="#i-guia" /></svg>
+      <span>{{ tx().tabs.guia }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="t-plus"
+      [attr.aria-current]="tabActiva() === 'plus'"
+      (click)="cambiarTab('plus')">
+      <svg><use href="#i-plus" /></svg>
+      <span>{{ tx().tabs.plus }}</span>
+    </button>
+  </nav>
+
+  <!-- Diálogo de metodología (¿Cómo se calcula?) -->
+  @if (dlgInfoAbierto()) {
+    <div class="dlg-backdrop" (click)="dlgInfoAbierto.set(false)">
+      <div class="dlg-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <h3>{{ tx().calcTitle }}</h3>
+        <p>{{ tx().calcIntro }}</p>
+        <ol>
+          @for (paso of tx().calcSteps; track paso) {
+            <li>{{ paso }}</li>
+          }
+        </ol>
+        <p class="aviso">{{ tx().calcImportant }}</p>
+        <button type="button" class="btn" (click)="dlgInfoAbierto.set(false)">{{ tx().close }}</button>
+      </div>
+    </div>
+  }
+
+  <!-- Definición de iconos SVG Tranqui -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+      <symbol id="logo" viewBox="0 0 52 62">
+        <path d="M26 2C12.7 2 2 12.5 2 25.6 2 42 26 60 26 60s24-18 24-34.4C50 12.5 39.3 2 26 2z" fill="#12b5ae" />
+        <path d="M13 28c4.5-5 8.5-5 13 0s8.5 5 13 0" fill="none" stroke="#0b2530" stroke-width="5" stroke-linecap="round" />
+        <circle cx="26" cy="16" r="4.5" fill="#fff4e0" />
+      </symbol>
+      <symbol id="f-verde" viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="16" fill="#1e9e5a" />
+        <path d="M11 18l5 5 9-10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="f-amarillo" viewBox="0 0 36 36">
+        <path d="M18 3l16 29H2z" fill="#f2a516" />
+        <path d="M18 13v9M18 26v1" stroke="#0b2530" stroke-width="3.5" stroke-linecap="round" />
+      </symbol>
+      <symbol id="f-rojo" viewBox="0 0 36 36">
+        <path d="M11 2h14l9 9v14l-9 9H11l-9-9V11z" fill="#e0412f" />
+        <path d="M11 18h14" stroke="#fff" stroke-width="4" stroke-linecap="round" />
+      </symbol>
+      <symbol id="f-sin_datos" viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="15" fill="none" stroke="#8aa0a6" stroke-width="3" stroke-dasharray="4 4" />
+      </symbol>
+      <symbol id="i-mapa" viewBox="0 0 24 24">
+        <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-sos" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+        <path d="M12 7v6M12 16.5v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-guia" viewBox="0 0 24 24">
+        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+      </symbol>
+    </defs>
+  </svg>
+</div>

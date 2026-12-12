@@ -1,45 +1,50 @@
-import { Component, computed, ElementRef, inject, NgZone, OnInit, signal, ViewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  NgZone,
+  OnInit,
+  signal,
+  ViewChild
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { GoogleMap, MapCircle, MapInfoWindow, MapMarker } from '@angular/google-maps';
+import { GoogleMap, MapCircle, MapInfoWindow, MapMarker, MapPolygon } from '@angular/google-maps';
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import {
-  IonApp,
-  IonBadge,
-  IonContent,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonModal
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
+  FRASES_ES,
+  IDIOMAS,
+  IdiomaCodigo,
+  PRECIOS_PLUS,
+  TEXTOS_TRANQUI
+} from './data/tranqui-i18n';
 import {
-  addOutline,
-  arrowBackOutline,
-  chevronForwardOutline,
-  eyeOffOutline,
-  eyeOutline,
-  layersOutline,
-  locateOutline,
-  removeOutline,
-  searchOutline,
-  shieldCheckmarkOutline,
-  statsChartOutline,
-  warningOutline
-} from 'ionicons/icons';
-import {
+  anillosGoogleMaps,
+  BOGOTA_CENTRO,
+  BOGOTA_CODIGO,
+  BogotaFeature,
+  centroidePoligono,
   COLORES_SEMAFORO,
+  DELITOS_BOGOTA_ORDEN,
   DELITOS_ORDEN,
+  DelitoBogotaKey,
   DelitoKey,
+  ETIQUETAS_DELITO,
   ETIQUETAS_SEMAFORO,
+  LocalidadBogotaProps,
   MunicipioSeguridad,
+  NivelLocalidad,
   NivelSeguridad,
+  normalizarTexto,
   SeguridadColombiaService
 } from './services/seguridad-colombia.service';
 
 type FiltroZona = 'todas' | 'segura' | 'insegura';
+type TabNav = 'mapa' | 'sos' | 'guia' | 'plus';
+type VistaPanel = 'municipio' | 'localidad' | 'sos' | 'guia' | 'plus' | 'reporte' | null;
 
 interface ZonaReporte {
   id: number;
@@ -58,7 +63,26 @@ interface MunicipioMapaItem {
   markerOptions: google.maps.MarkerOptions;
 }
 
+interface LocalidadMapaItem {
+  feature: BogotaFeature;
+  centro: google.maps.LatLngLiteral;
+  polygonOptions: google.maps.PolygonOptions;
+  markerOptions: google.maps.MarkerOptions;
+}
+
 const MAX_MUNICIPIOS_VISIBLES = 220;
+const ZOOM_LOCALIDADES = 10;
+
+function idiomaInicial(): IdiomaCodigo {
+  try {
+    const guardado = localStorage.getItem('idioma') as IdiomaCodigo | null;
+    if (guardado && TEXTOS_TRANQUI[guardado]) return guardado;
+  } catch {
+    // Sin acceso a localStorage
+  }
+  const nav = (typeof navigator !== 'undefined' ? navigator.language : 'es').slice(0, 2) as IdiomaCodigo;
+  return TEXTOS_TRANQUI[nav] ? nav : 'es';
+}
 
 @Component({
   selector: 'app-root',
@@ -70,43 +94,45 @@ const MAX_MUNICIPIOS_VISIBLES = 220;
     MapCircle,
     MapInfoWindow,
     MapMarker,
-    IonApp,
-    IonContent,
-    IonModal,
-    IonIcon,
-    IonList,
-    IonItem,
-    IonLabel,
-    IonBadge
+    MapPolygon
   ],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class App implements OnInit {
+export class App implements OnInit, AfterViewInit {
   private readonly ngZone = inject(NgZone);
   readonly seguridadService = inject(SeguridadColombiaService);
   private inputConAutocomplete: HTMLInputElement | null = null;
 
   @ViewChild(GoogleMap) mapa?: GoogleMap;
   @ViewChild(MapInfoWindow) infoWindow?: MapInfoWindow;
-  @ViewChild('sheetModal') sheetModal?: IonModal;
   @ViewChild('busquedaInput') busquedaInput?: ElementRef<HTMLInputElement>;
 
   readonly mapsDisponible = signal(typeof google !== 'undefined' && Boolean(google.maps));
+  readonly idiomas = IDIOMAS;
+  readonly idioma = signal<IdiomaCodigo>(idiomaInicial());
+  readonly tx = computed(() => TEXTOS_TRANQUI[this.idioma()]);
+
   readonly coloresSemaforo = COLORES_SEMAFORO;
   readonly etiquetasSemaforo = ETIQUETAS_SEMAFORO;
+  readonly etiquetasDelito = ETIQUETAS_DELITO;
   readonly delitosOrden = DELITOS_ORDEN;
+  readonly delitosBogotaOrden = DELITOS_BOGOTA_ORDEN;
   readonly nivelesLista: NivelSeguridad[] = ['rojo', 'amarillo', 'verde'];
+  readonly bogotaCodigo = BOGOTA_CODIGO;
+  readonly frasesEs = FRASES_ES;
+  readonly preciosPlus = PRECIOS_PLUS;
 
   // Configuración inicial del mapa
-  center = signal<google.maps.LatLngLiteral>({ lat: 5.8268, lng: -73.0333 }); // Ej. Duitama por defecto
-  zoom = signal(15);
+  center = signal<google.maps.LatLngLiteral>({ lat: 5.82296, lng: -73.03063 }); // Duitama por defecto
+  zoom = signal(13);
+  zoomActual = signal(13);
   textoBusqueda = signal('');
 
   mapOptions: google.maps.MapOptions = {
-    disableDefaultUI: true, // Oculta botones innecesarios para verse limpia como app móvil
+    disableDefaultUI: true,
     zoomControl: false,
-    clickableIcons: false   // Evita que al tocar tiendas se abran popups de Google y estorben
+    clickableIcons: false
   };
 
   marcadorUsuarioOptions: google.maps.MarkerOptions = {
@@ -124,19 +150,19 @@ export class App implements OnInit {
 
   // Ubicación del usuario
   ubicacionUsuario = signal<google.maps.LatLngLiteral | null>(null);
+  prefijoUbicacion = signal(false);
+  avisoFueraColombia = signal(false);
 
-  // Estado del formulario y selección de reportes de calle
-  modalAbierto = signal(false);
+  // Estado de reportes colaborativos de calle
   coordenadasSeleccionadas = signal<google.maps.LatLngLiteral | null>(null);
   tipoReporte = signal<'segura' | 'insegura'>('insegura');
   comentarioTexto = signal('');
-
-  // Reportes guardados, filtro activo y reporte seleccionado
   reportes = signal<ZonaReporte[]>([]);
   filtroTipo = signal<FiltroZona>('todas');
+  mostrarReportesCalle = signal(true);
   reporteActivo = signal<ZonaReporte | null>(null);
 
-  // Capa oficial de municipios (SafeTrip Colombia)
+  // Estado de capa oficial + panel Tranqui
   mostrarMunicipios = signal(true);
   nivelesMunicipios = signal<Record<NivelSeguridad, boolean>>({
     rojo: true,
@@ -144,20 +170,90 @@ export class App implements OnInit {
     verde: true
   });
   municipioSeleccionado = signal<MunicipioSeguridad | null>(null);
+  localidadSeleccionada = signal<LocalidadBogotaProps | null>(null);
+  vistaPanel = signal<VistaPanel>(null);
+  tabActiva = signal<TabNav>('mapa');
+  dlgInfoAbierto = signal(false);
+  estadoCompartir = signal<string | null>(null);
   boundsVisibles = signal<{ north: number; south: number; east: number; west: number } | null>(
     null
   );
 
   readonly reportesFiltrados = computed(() => {
+    if (!this.mostrarReportesCalle()) return [];
     const filtro = this.filtroTipo();
     const lista = this.reportes();
     return filtro === 'todas' ? lista : lista.filter(r => r.tipo === filtro);
   });
 
-  readonly conteoSeguras = computed(() => this.reportes().filter(r => r.tipo === 'segura').length);
-  readonly conteoInseguras = computed(
-    () => this.reportes().filter(r => r.tipo === 'insegura').length
+  private readonly bogotaPoligonos = computed<LocalidadMapaItem[]>(() => {
+    const dataset = this.seguridadService.bogota();
+    if (!dataset) return [];
+
+    const tieneSymbol = typeof google !== 'undefined' && Boolean(google.maps?.SymbolPath);
+    return dataset.features.map(feature => {
+      const nivel = feature.properties.nivel;
+      const color = COLORES_SEMAFORO[nivel];
+      return {
+        feature,
+        centro: centroidePoligono(feature.geometry),
+        polygonOptions: {
+          paths: anillosGoogleMaps(feature.geometry),
+          fillColor: color,
+          fillOpacity: nivel === 'sin_datos' ? 0.08 : 0.36,
+          strokeColor: '#0b2530',
+          strokeOpacity: 0.78,
+          strokeWeight: 1.2,
+          clickable: false,
+          zIndex: 1
+        },
+        markerOptions: tieneSymbol
+          ? {
+              icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 5.5,
+                fillColor: color,
+                fillOpacity: 0.95,
+                strokeColor: '#ffffff',
+                strokeWeight: 1.6
+              },
+              zIndex: 2
+            }
+          : { zIndex: 2 }
+      };
+    });
+  });
+
+  readonly mostrarLocalidadesBogota = computed(
+    () =>
+      this.mostrarMunicipios() &&
+      this.zoomActual() >= ZOOM_LOCALIDADES &&
+      this.bogotaPoligonos().length > 0
   );
+
+  readonly bogotaVisibles = computed<LocalidadMapaItem[]>(() => {
+    if (!this.mostrarLocalidadesBogota()) return [];
+
+    const niveles = this.nivelesMunicipios();
+    const bounds = this.boundsVisibles();
+    const centro = this.center();
+
+    return this.bogotaPoligonos().filter(item => {
+      const nivel = item.feature.properties.nivel;
+      if (nivel !== 'sin_datos' && !niveles[nivel]) return false;
+
+      const { lat, lng } = item.centro;
+      if (bounds) {
+        return (
+          lat >= bounds.south - 0.35 &&
+          lat <= bounds.north + 0.35 &&
+          lng >= bounds.west - 0.35 &&
+          lng <= bounds.east + 0.35
+        );
+      }
+      return Math.abs(lat - centro.lat) <= 0.6 && Math.abs(lng - centro.lng) <= 0.6;
+    });
+  });
 
   private readonly municipiosMapa = computed<MunicipioMapaItem[]>(() => {
     const tieneSymbol = typeof google !== 'undefined' && Boolean(google.maps?.SymbolPath);
@@ -168,9 +264,9 @@ export class App implements OnInit {
         position: { lat: m.lat, lng: m.lon },
         circleOptions: {
           fillColor: color,
-          fillOpacity: 0.16,
+          fillOpacity: 0.18,
           strokeColor: color,
-          strokeOpacity: 0.65,
+          strokeOpacity: 0.7,
           strokeWeight: 1.5,
           clickable: false,
           zIndex: 1,
@@ -198,8 +294,10 @@ export class App implements OnInit {
     const niveles = this.nivelesMunicipios();
     const bounds = this.boundsVisibles();
     const centro = this.center();
+    const ocultarBogotaGeneral = this.mostrarLocalidadesBogota();
 
     const dentro = this.municipiosMapa().filter(item => {
+      if (ocultarBogotaGeneral && item.data.cod === BOGOTA_CODIGO) return false;
       if (!niveles[item.data.nivel]) return false;
       const { lat, lng } = item.position;
       if (bounds) {
@@ -222,37 +320,65 @@ export class App implements OnInit {
       .sort((a, b) => ordenNivel[a.data.nivel] - ordenNivel[b.data.nivel]);
   });
 
+  readonly localidadActual = computed(() => {
+    const pos = this.ubicacionUsuario() ?? this.center();
+    return this.seguridadService.buscarLocalidadEnPunto(pos.lat, pos.lng);
+  });
+
   readonly municipioActual = computed(() => {
     const pos = this.ubicacionUsuario() ?? this.center();
     return this.seguridadService.masCercano(pos.lat, pos.lng);
   });
 
+  readonly sugerenciasLocalidades = computed(() =>
+    this.seguridadService.buscarLocalidades(this.textoBusqueda(), 4)
+  );
+
   readonly sugerenciasMunicipios = computed(() =>
     this.seguridadService.buscarMunicipios(this.textoBusqueda(), 5)
   );
 
-  constructor() {
-    addIcons({
-      addOutline,
-      arrowBackOutline,
-      chevronForwardOutline,
-      eyeOffOutline,
-      eyeOutline,
-      layersOutline,
-      locateOutline,
-      removeOutline,
-      searchOutline,
-      shieldCheckmarkOutline,
-      statsChartOutline,
-      warningOutline
-    });
-  }
+  readonly pistaTexto = computed(() => {
+    if (this.bogotaPoligonos().length === 0) return '';
+    const z = this.zoomActual();
+    const b = this.boundsVisibles();
+    const c = this.center();
+    const cercaBogota = b
+      ? BOGOTA_CENTRO.lat >= b.south - 0.3 &&
+        BOGOTA_CENTRO.lat <= b.north + 0.3 &&
+        BOGOTA_CENTRO.lng >= b.west - 0.3 &&
+        BOGOTA_CENTRO.lng <= b.east + 0.3
+      : Math.abs(c.lat - BOGOTA_CENTRO.lat) < 0.6 && Math.abs(c.lng - BOGOTA_CENTRO.lng) < 0.6;
+
+    if (!cercaBogota) return '';
+    if (z >= ZOOM_LOCALIDADES) return this.tx().plusBeta;
+    if (z >= 8) return this.tx().zoomHint;
+    return '';
+  });
 
   async ngOnInit() {
     await Promise.all([this.obtenerUbicacionGPS(), this.seguridadService.cargarDatos()]);
   }
 
+  ngAfterViewInit() {
+    this.inicializarAutocompletado();
+  }
+
+  cambiarIdioma(nuevo: IdiomaCodigo) {
+    this.idioma.set(nuevo);
+    try {
+      localStorage.setItem('idioma', nuevo);
+    } catch {
+      // Sin acceso a localStorage
+    }
+  }
+
   onMapIdle() {
+    const zoomMapa = this.mapa?.getZoom();
+    if (typeof zoomMapa === 'number') {
+      this.zoomActual.set(zoomMapa);
+    }
+
     const b = this.mapa?.getBounds();
     if (!b) return;
     const ne = b.getNorthEast();
@@ -283,9 +409,8 @@ export class App implements OnInit {
 
       this.ngZone.run(() => {
         this.center.set({ lat: location.lat(), lng: location.lng() });
-        this.zoom.set(16);
+        this.actualizarZoom(15);
         this.textoBusqueda.set(place.formatted_address ?? place.name ?? input.value);
-        void this.colapsarSheet();
       });
     });
   }
@@ -317,34 +442,64 @@ export class App implements OnInit {
     }
   }
 
+  private actualizarZoom(nuevoZoom: number) {
+    this.zoom.set(nuevoZoom);
+    this.zoomActual.set(nuevoZoom);
+  }
+
   acercar() {
-    const zoomActual = this.mapa?.getZoom() ?? this.zoom();
-    this.zoom.set(Math.min(20, zoomActual + 1));
+    const zoomMapa = this.mapa?.getZoom() ?? this.zoomActual();
+    this.actualizarZoom(Math.min(20, zoomMapa + 1));
   }
 
   alejar() {
-    const zoomActual = this.mapa?.getZoom() ?? this.zoom();
-    this.zoom.set(Math.max(3, zoomActual - 1));
+    const zoomMapa = this.mapa?.getZoom() ?? this.zoomActual();
+    this.actualizarZoom(Math.max(3, zoomMapa - 1));
   }
 
   async centrarEnMiUbicacion() {
-    const actual = this.ubicacionUsuario();
-    if (actual) {
-      this.center.set(actual);
-      this.zoom.set(16);
-    } else {
+    this.avisoFueraColombia.set(false);
+    let coords = this.ubicacionUsuario();
+    if (!coords) {
       await this.obtenerUbicacionGPS();
+      coords = this.ubicacionUsuario();
     }
-    await this.colapsarSheet();
+
+    const pos = coords ?? this.center();
+    this.center.set(pos);
+    this.actualizarZoom(12);
+    this.prefijoUbicacion.set(true);
+
+    const loc = this.seguridadService.buscarLocalidadEnPunto(pos.lat, pos.lng);
+    if (loc) {
+      this.seleccionarLocalidad(loc.properties);
+      return;
+    }
+
+    const cercano = this.seguridadService.masCercano(pos.lat, pos.lng);
+    if (cercano) {
+      this.avisoFueraColombia.set(cercano.km > 60);
+      this.seleccionarMunicipio(cercano.municipio);
+    }
   }
 
-  async seleccionarFiltro(filtro: FiltroZona) {
-    this.filtroTipo.set(filtro);
-    await this.colapsarSheet();
-  }
+  cambiarTab(tab: TabNav) {
+    this.tabActiva.set(tab);
+    this.coordenadasSeleccionadas.set(null);
 
-  toggleCapaMunicipios() {
-    this.mostrarMunicipios.update(v => !v);
+    if (tab === 'mapa') {
+      if (
+        this.vistaPanel() === 'sos' ||
+        this.vistaPanel() === 'guia' ||
+        this.vistaPanel() === 'plus' ||
+        this.vistaPanel() === 'reporte'
+      ) {
+        this.vistaPanel.set(null);
+      }
+      return;
+    }
+
+    this.vistaPanel.set(tab);
   }
 
   toggleNivelMunicipio(nivel: NivelSeguridad) {
@@ -355,36 +510,117 @@ export class App implements OnInit {
     }));
   }
 
-  async seleccionarMunicipio(municipio: MunicipioSeguridad, centrar = false) {
+  toggleReportesCalle() {
+    this.mostrarReportesCalle.update(v => !v);
+  }
+
+  seleccionarMunicipio(municipio: MunicipioSeguridad, centrar = false) {
+    this.tabActiva.set('mapa');
+    this.localidadSeleccionada.set(null);
     this.municipioSeleccionado.set(municipio);
+    this.vistaPanel.set('municipio');
+    this.coordenadasSeleccionadas.set(null);
+
     if (centrar) {
+      this.prefijoUbicacion.set(false);
+      this.avisoFueraColombia.set(false);
       this.center.set({ lat: municipio.lat, lng: municipio.lon });
-      this.zoom.set(12);
+      this.actualizarZoom(municipio.cod === BOGOTA_CODIGO ? 11 : 12);
       this.textoBusqueda.set('');
     }
-    await this.sheetModal?.setCurrentBreakpoint(0.55);
   }
 
-  cerrarDetalleMunicipio() {
+  seleccionarLocalidad(
+    localidad: LocalidadBogotaProps,
+    centrarEn?: google.maps.LatLngLiteral
+  ) {
+    this.tabActiva.set('mapa');
     this.municipioSeleccionado.set(null);
+    this.localidadSeleccionada.set(localidad);
+    this.vistaPanel.set('localidad');
+    this.coordenadasSeleccionadas.set(null);
+
+    if (centrarEn) {
+      this.prefijoUbicacion.set(false);
+      this.avisoFueraColombia.set(false);
+      this.center.set(centrarEn);
+      this.actualizarZoom(12);
+      this.textoBusqueda.set('');
+    }
   }
 
-  async irAReporte(reporte: ZonaReporte) {
-    this.center.set(reporte.position);
-    this.zoom.set(17);
-    this.reporteActivo.set(reporte);
-    await this.colapsarSheet();
+  irABogotaDetalle() {
+    this.center.set(BOGOTA_CENTRO);
+    this.actualizarZoom(11);
+    this.cerrarPanel();
   }
 
-  private async colapsarSheet() {
-    await this.sheetModal?.setCurrentBreakpoint(0.22);
+  cerrarPanel() {
+    this.vistaPanel.set(null);
+    this.tabActiva.set('mapa');
+    this.municipioSeleccionado.set(null);
+    this.localidadSeleccionada.set(null);
+    this.coordenadasSeleccionadas.set(null);
+    this.prefijoUbicacion.set(false);
+    this.avisoFueraColombia.set(false);
+  }
+
+  async compartirUbicacion() {
+    this.estadoCompartir.set(null);
+    try {
+      let coords = this.ubicacionUsuario();
+      if (!coords) {
+        const pos = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 10000
+        });
+        coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        this.ubicacionUsuario.set(coords);
+      }
+
+      const url = `https://maps.google.com/?q=${coords.lat.toFixed(5)},${coords.lng.toFixed(5)}`;
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: 'Tranqui · Zona Segura',
+          text: this.tx().share,
+          url
+        });
+        this.estadoCompartir.set(this.tx().shared);
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        this.estadoCompartir.set(this.tx().shareCopied);
+      }
+    } catch (error) {
+      if ((error as { name?: string })?.name === 'AbortError') return;
+      this.estadoCompartir.set(this.tx().geoError);
+    }
+  }
+
+  hablarFrase(frase: string) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(frase);
+    utterance.lang = 'es-CO';
+    const vozEs = window.speechSynthesis.getVoices().find(v => v.lang.startsWith('es'));
+    if (vozEs) utterance.voice = vozEs;
+    utterance.rate = 0.9;
+    window.speechSynthesis.speak(utterance);
   }
 
   formatearNumero(valor: number, decimales = 0): string {
-    return valor.toLocaleString('es-CO', {
+    return valor.toLocaleString(this.tx().locale, {
       minimumFractionDigits: decimales,
       maximumFractionDigits: decimales
     });
+  }
+
+  formatearPeriodoBogota(anio: number, mesFin: number): string {
+    const loc = this.tx().locale;
+    const mesInicio = new Date(anio, 0, 1).toLocaleString(loc, { month: 'long' });
+    const mesFinal = new Date(anio, Math.max(0, mesFin - 1), 1).toLocaleString(loc, {
+      month: 'long'
+    });
+    return `${mesInicio} – ${mesFinal} ${anio}`;
   }
 
   esTasaAlta(municipio: MunicipioSeguridad, delito: DelitoKey): boolean {
@@ -393,7 +629,17 @@ export class App implements OnInit {
     return municipio.tasas[delito] > meta.tasas_nacionales[delito] * 1.5;
   }
 
-  // Al tocar cualquier punto en Google Maps
+  esTasaAltaBogota(localidad: LocalidadBogotaProps, delito: DelitoBogotaKey): boolean {
+    const ref = this.seguridadService.tasasReferenciaBogota();
+    if (!ref) return false;
+    return localidad.tasas[delito] > ref[delito] * 1.5;
+  }
+
+  etiquetaNivel(nivel: NivelLocalidad): string {
+    return this.tx()[nivel];
+  }
+
+  // Al tocar cualquier punto en Google Maps para reportar calle
   onMapClick(event: google.maps.MapMouseEvent) {
     if (!event.latLng) return;
 
@@ -402,25 +648,34 @@ export class App implements OnInit {
       lng: event.latLng.lng()
     });
     this.comentarioTexto.set('');
-    this.modalAbierto.set(true);
+    this.tabActiva.set('mapa');
+    this.vistaPanel.set('reporte');
   }
 
   buscarDireccion() {
     const consulta = this.textoBusqueda().trim();
     if (!consulta) return;
 
-    const normalizar = (s: string) =>
-      s
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
+    const consultaNorm = normalizarTexto(consulta);
+
+    const coincidenciaLocalidad = this.seguridadService
+      .buscarLocalidades(consulta, 4)
+      .find(l => normalizarTexto(l.feature.properties.nombre) === consultaNorm);
+
+    if (coincidenciaLocalidad) {
+      this.seleccionarLocalidad(
+        coincidenciaLocalidad.feature.properties,
+        coincidenciaLocalidad.centro
+      );
+      return;
+    }
 
     const coincidenciaMunicipio = this.seguridadService
       .buscarMunicipios(consulta, 5)
-      .find(m => normalizar(m.nombre) === normalizar(consulta));
+      .find(m => normalizarTexto(m.nombre) === consultaNorm);
 
     if (coincidenciaMunicipio) {
-      void this.seleccionarMunicipio(coincidenciaMunicipio, true);
+      this.seleccionarMunicipio(coincidenciaMunicipio, true);
       return;
     }
 
@@ -432,8 +687,7 @@ export class App implements OnInit {
         if (status === 'OK' && results?.[0]?.geometry?.location) {
           const loc = results[0].geometry.location;
           this.center.set({ lat: loc.lat(), lng: loc.lng() });
-          this.zoom.set(16);
-          void this.colapsarSheet();
+          this.actualizarZoom(16);
         } else {
           console.warn('No se encontró la dirección:', status);
         }
@@ -447,7 +701,7 @@ export class App implements OnInit {
     if (!coords || !texto) return;
 
     const esSegura = this.tipoReporte() === 'segura';
-    const color = esSegura ? '#16a34a' : '#dc2626';
+    const color = esSegura ? '#1e9e5a' : '#e0412f';
 
     const nuevoReporte: ZonaReporte = {
       id: Date.now(),
@@ -461,7 +715,7 @@ export class App implements OnInit {
         strokeColor: color,
         strokeWeight: 2,
         zIndex: 3,
-        radius: 80 // Radio de 80 metros
+        radius: 80
       },
       markerOptions: {
         icon: esSegura
@@ -473,17 +727,11 @@ export class App implements OnInit {
 
     this.reportes.update(lista => [...lista, nuevoReporte]);
     this.coordenadasSeleccionadas.set(null);
-    this.modalAbierto.set(false);
+    this.vistaPanel.set(null);
   }
 
-  // Abrir ventana con el comentario al tocar un círculo existente
   abrirInfoReporte(reporte: ZonaReporte, marker: MapMarker) {
     this.reporteActivo.set(reporte);
     this.infoWindow?.open(marker);
-  }
-
-  cerrarModal() {
-    this.coordenadasSeleccionadas.set(null);
-    this.modalAbierto.set(false);
   }
 }

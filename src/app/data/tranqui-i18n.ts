@@ -1,0 +1,481 @@
+export type IdiomaCodigo = 'es' | 'en' | 'pt' | 'fr';
+
+export const IDIOMAS: { code: IdiomaCodigo; label: string }[] = [
+  { code: 'es', label: 'Español' },
+  { code: 'en', label: 'English' },
+  { code: 'pt', label: 'Português' },
+  { code: 'fr', label: 'Français' }
+];
+
+export const FRASES_ES: string[] = [
+  'Necesito ayuda, por favor.',
+  'Por favor, llame a la policía.',
+  'Me robaron el celular.',
+  'Necesito un médico.',
+  'Estoy perdido. ¿Me ayuda a llegar a esta dirección?',
+  'No hablo español. ¿Alguien habla inglés?'
+];
+
+export const PRECIOS_PLUS = {
+  pase7: 4.99,
+  pase30: 9.99,
+  anual: 29.99
+};
+
+export interface TextosIdioma {
+  locale: string;
+  search: string;
+  tabs: { mapa: string; sos: string; guia: string; plus: string };
+  locate: string;
+  rojo: string;
+  amarillo: string;
+  verde: string;
+  sin_datos: string;
+  about: string;
+  close: string;
+  population: string;
+  crime: string;
+  cases: string;
+  rate: string;
+  national: string;
+  city: string;
+  timesNationalPrefix: string;
+  timesNationalSuffix: string;
+  timesCityPrefix: string;
+  timesCitySuffix: string;
+  mainRisk: string;
+  lowConfidence: string;
+  reasonHomicidioAlto: string;
+  periodLabel: string;
+  periodConnector: string;
+  source: string;
+  youAreIn: string;
+  plusBeta: string;
+  zoomHint: string;
+  crimes: {
+    homicidio: string;
+    secuestro: string;
+    lesiones: string;
+    hurto_personas: string;
+  };
+  sosTitle: string;
+  call123: string;
+  call123Sub: string;
+  share: string;
+  shareSub: string;
+  shared: string;
+  shareCopied: string;
+  geoError: string;
+  checkin: string;
+  checkinSub: string;
+  phrasesTitle: string;
+  phrasesSub: string;
+  phrases: string[] | null;
+  guideTitle: string;
+  guideSub: string;
+  scams: [string, string][];
+  plusTitle: string;
+  plusFeatures: string[];
+  pass7: string;
+  pass30: string;
+  year: string;
+  best: string;
+  soon: string;
+  hostCta: string;
+  hostSub: string;
+  disclaimer: string;
+  streetReportsTitle: string;
+  streetSafe: string;
+  streetUnsafe: string;
+  reportTitle: string;
+  reportPlaceholder: string;
+  reportSubmit: string;
+  calcTitle: string;
+  calcIntro: string;
+  calcSteps: string[];
+  calcImportant: string;
+}
+
+export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
+  es: {
+    locale: 'es-CO',
+    search: 'Buscar ciudad, localidad o calle…',
+    tabs: { mapa: 'Mapa', sos: 'SOS', guia: 'Guía', plus: 'Plus' },
+    locate: '¿Dónde estoy?',
+    rojo: 'Riesgo alto',
+    amarillo: 'Precaución',
+    verde: 'Riesgo menor',
+    sin_datos: 'Sin datos',
+    about: '¿Cómo se calcula?',
+    close: 'Cerrar',
+    population: 'Población',
+    crime: 'Delitos',
+    cases: 'Casos',
+    rate: 'por 100 mil',
+    national: 'Colombia',
+    city: 'Bogotá',
+    timesNationalPrefix: 'Índice de delitos:',
+    timesNationalSuffix: 'el promedio de Colombia.',
+    timesCityPrefix: 'Índice:',
+    timesCitySuffix: 'el promedio de Bogotá.',
+    mainRisk: 'Riesgo principal',
+    lowConfidence: 'Población pequeña: pocas denuncias cambian mucho las cifras. Toma esta calificación con cautela.',
+    reasonHomicidioAlto: 'Tasa de homicidio superior a 40 por 100 mil.',
+    periodLabel: 'Periodo de datos',
+    periodConnector: 'a',
+    source: 'Fuente: Policía Nacional vía datos.gov.co, DANE.',
+    youAreIn: 'Estás en o cerca de',
+    plusBeta: 'Plus · gratis en beta',
+    zoomHint: 'Acércate a Bogotá para ver el detalle por localidad',
+    crimes: {
+      homicidio: 'Homicidio',
+      secuestro: 'Secuestro',
+      lesiones: 'Lesiones personales',
+      hurto_personas: 'Hurto a personas'
+    },
+    sosTitle: '¿Necesitas ayuda?',
+    call123: 'Llamar al 123',
+    call123Sub: 'Línea de emergencias de Colombia: policía, ambulancia y bomberos.',
+    share: 'Compartir mi ubicación',
+    shareSub: 'Envía un enlace de tu ubicación a quien quieras.',
+    shared: 'Ubicación compartida.',
+    shareCopied: 'Enlace copiado. Pégalo en WhatsApp o en un mensaje.',
+    geoError: 'No pudimos obtener tu ubicación. Revisa el permiso de ubicación.',
+    checkin: 'Avísame si no llego',
+    checkinSub: 'Llega con Tranqui Plus: si no confirmas a tiempo, avisamos a tu contacto.',
+    phrasesTitle: 'Frases para pedir ayuda',
+    phrasesSub: 'Toca ▶ y la app las dice en voz alta.',
+    phrases: null,
+    guideTitle: 'Guía anti-estafas',
+    guideSub: 'Lo que más les pasa a los viajeros en Colombia y cómo evitarlo.',
+    scams: [
+      ['Bebidas o volantes de extraños', 'No aceptes bebidas, cigarrillos ni papeles de desconocidos, y no descuides tu vaso. Hay casos de drogas como la escopolamina.'],
+      ['Citas por aplicaciones', 'La primera vez, encuéntrate en un lugar público y concurrido, avisa a alguien dónde estás y no lleves a la persona a tu alojamiento.'],
+      ['Taxis tomados en la calle', 'De noche pide el taxi por aplicación o por teléfono. Evita subirte a uno que te ofrecen en la calle.'],
+      ['Falsos policías', 'La policía no te pide revisar tu dinero ni tus tarjetas. Si dudas, pide ir a la estación (CAI) más cercana.'],
+      ['Robo de celular', 'No uses el celular en la orilla de la calle ni en multitudes; en moto lo arrebatan rápido. Entra a una tienda para usarlo.'],
+      ['Cajeros y cambio de dólares', 'Usa cajeros dentro de bancos o centros comerciales y de día. Cambia dinero solo en casas de cambio.']
+    ],
+    plusTitle: 'Viaja con todo Tranqui',
+    plusFeatures: [
+      'Detalle por localidad y barrio en las ciudades principales',
+      'Alertas al entrar a una zona roja',
+      'Rutas seguras a pie y modo sin internet',
+      '“Avísame si no llego”'
+    ],
+    pass7: 'Pase 7 días',
+    pass30: 'Pase 30 días',
+    year: 'Anual',
+    best: 'El más elegido',
+    soon: 'Muy pronto. Durante la beta, el detalle de Bogotá es gratis.',
+    hostCta: '¿Tienes un hostal, hotel o Airbnb?',
+    hostSub: 'Tus huéspedes pueden recibir Plus gratis con tu QR de bienvenida.',
+    disclaimer: 'Tranqui es una guía basada en datos oficiales; no garantiza la seguridad de ningún lugar.',
+    streetReportsTitle: 'Reportes en calles',
+    streetSafe: 'Zona Segura',
+    streetUnsafe: 'Zona Insegura',
+    reportTitle: 'Reportar esta ubicación',
+    reportPlaceholder: 'Escribe tu comentario sobre esta zona...',
+    reportSubmit: 'Publicar reporte en el mapa',
+    calcTitle: 'Cómo se calculan los colores',
+    calcIntro: 'Usamos denuncias oficiales de la Policía Nacional publicadas en datos.gov.co y proyecciones de población del DANE.',
+    calcSteps: [
+      'Para cada municipio calculamos la tasa por 100.000 habitantes.',
+      'Los municipios pequeños se ajustan hacia el promedio nacional, para que un solo caso no los pinte de rojo.',
+      'Cada delito se pondera por gravedad: homicidio ×10, secuestro ×4, hurto ×3, lesiones ×2.',
+      'En Bogotá, cada localidad se compara con el promedio de la ciudad (Secretaría de Seguridad de Bogotá).'
+    ],
+    calcImportant: 'Importante: esto es una guía informativa, no una garantía. Muchos delitos no se denuncian.'
+  },
+  en: {
+    locale: 'en-US',
+    search: 'Search a city, district or street…',
+    tabs: { mapa: 'Map', sos: 'SOS', guia: 'Guide', plus: 'Plus' },
+    locate: 'Where am I?',
+    rojo: 'High risk',
+    amarillo: 'Caution',
+    verde: 'Lower risk',
+    sin_datos: 'No data',
+    about: 'How is this calculated?',
+    close: 'Close',
+    population: 'Population',
+    crime: 'Crime',
+    cases: 'Cases',
+    rate: 'per 100k',
+    national: 'Colombia',
+    city: 'Bogotá',
+    timesNationalPrefix: 'Crime index:',
+    timesNationalSuffix: 'the Colombian average.',
+    timesCityPrefix: 'Index:',
+    timesCitySuffix: 'the Bogotá average.',
+    mainRisk: 'Main risk',
+    lowConfidence: 'Small population: a few reports can swing the figures a lot. Take this rating with caution.',
+    reasonHomicidioAlto: 'Homicide rate above 40 per 100k.',
+    periodLabel: 'Data period',
+    periodConnector: 'to',
+    source: 'Source: Colombian National Police via datos.gov.co, DANE.',
+    youAreIn: 'You are in or near',
+    plusBeta: 'Plus · free during beta',
+    zoomHint: 'Zoom into Bogotá to see each district',
+    crimes: {
+      homicidio: 'Homicide',
+      secuestro: 'Kidnapping',
+      lesiones: 'Assault',
+      hurto_personas: 'Robbery / theft'
+    },
+    sosTitle: 'Need help?',
+    call123: 'Call 123',
+    call123Sub: "Colombia's emergency line: police, ambulance and fire.",
+    share: 'Share my location',
+    shareSub: 'Send a link with your location to anyone.',
+    shared: 'Location shared.',
+    shareCopied: 'Link copied. Paste it into WhatsApp or a message.',
+    geoError: 'We could not get your location. Check that location permission is enabled.',
+    checkin: 'Check on me',
+    checkinSub: "Coming with Tranqui Plus: if you don't confirm in time, we alert your contact.",
+    phrasesTitle: 'Phrases in Spanish',
+    phrasesSub: 'Tap ▶ and the app says them out loud.',
+    phrases: [
+      'I need help, please.',
+      'Please call the police.',
+      'My phone was stolen.',
+      'I need a doctor.',
+      "I'm lost. Can you help me get to this address?",
+      "I don't speak Spanish. Does anyone speak English?"
+    ],
+    guideTitle: 'Scam guide',
+    guideSub: 'What happens most often to travelers in Colombia, and how to avoid it.',
+    scams: [
+      ['Drinks or flyers from strangers', "Don't accept drinks, cigarettes or papers from strangers, and never leave your drink unattended. Drugs such as scopolamine have been used."],
+      ['Dating apps', "On a first meeting, choose a busy public place, tell someone where you are, and don't bring the person to your lodging."],
+      ['Taxis hailed on the street', 'At night, book taxis through an app or by phone. Avoid getting into one offered to you on the street.'],
+      ['Fake police', "Police won't ask to inspect your cash or cards. If in doubt, ask to go to the nearest police station (CAI)."],
+      ['Phone snatching', "Don't use your phone at the curb or in crowds; thieves on motorbikes grab it fast. Step into a shop to use it."],
+      ['ATMs and money exchange', 'Use ATMs inside banks or malls, in daylight. Exchange money only at official exchange offices.']
+    ],
+    plusTitle: 'Travel with all of Tranqui',
+    plusFeatures: [
+      'District and neighborhood detail in major cities',
+      'Alerts when entering a red zone',
+      'Safe walking routes and offline mode',
+      '“Check on me”'
+    ],
+    pass7: '7-day pass',
+    pass30: '30-day pass',
+    year: 'Yearly',
+    best: 'Most popular',
+    soon: 'Coming soon. During the beta, Bogotá detail is free.',
+    hostCta: 'Do you run a hostel, hotel or Airbnb?',
+    hostSub: 'Your guests can get Plus for free with your welcome QR.',
+    disclaimer: 'Tranqui is a guide based on official data; it does not guarantee the safety of any place.',
+    streetReportsTitle: 'Street reports',
+    streetSafe: 'Safe Zone',
+    streetUnsafe: 'Unsafe Zone',
+    reportTitle: 'Report this location',
+    reportPlaceholder: 'Write your comment about this area...',
+    reportSubmit: 'Publish report on map',
+    calcTitle: 'How the colors are calculated',
+    calcIntro: 'We use official crime reports from the Colombian National Police published on datos.gov.co and DANE population data.',
+    calcSteps: [
+      'For each town we compute the rate per 100,000 residents.',
+      'Small towns are adjusted toward the national average, so one single case does not turn them red.',
+      'Each crime is weighted by severity: homicide ×10, kidnapping ×4, robbery ×3, assault ×2.',
+      'In Bogotá, each district (localidad) is compared with the city average (Bogotá Security Secretariat).'
+    ],
+    calcImportant: 'Important: this is a guide, not a guarantee. Many crimes are never reported.'
+  },
+  pt: {
+    locale: 'pt-BR',
+    search: 'Buscar cidade, localidade ou rua…',
+    tabs: { mapa: 'Mapa', sos: 'SOS', guia: 'Guia', plus: 'Plus' },
+    locate: 'Onde estou?',
+    rojo: 'Risco alto',
+    amarillo: 'Atenção',
+    verde: 'Risco menor',
+    sin_datos: 'Sem dados',
+    about: 'Como é calculado?',
+    close: 'Fechar',
+    population: 'População',
+    crime: 'Crimes',
+    cases: 'Casos',
+    rate: 'por 100 mil',
+    national: 'Colômbia',
+    city: 'Bogotá',
+    timesNationalPrefix: 'Índice de crimes:',
+    timesNationalSuffix: 'a média da Colômbia.',
+    timesCityPrefix: 'Índice:',
+    timesCitySuffix: 'a média de Bogotá.',
+    mainRisk: 'Risco principal',
+    lowConfidence: 'População pequena: poucas denúncias mudam muito os números. Use esta classificação com cautela.',
+    reasonHomicidioAlto: 'Taxa de homicídios acima de 40 por 100 mil.',
+    periodLabel: 'Período dos dados',
+    periodConnector: 'a',
+    source: 'Fonte: Polícia Nacional da Colômbia via datos.gov.co, DANE.',
+    youAreIn: 'Você está em ou perto de',
+    plusBeta: 'Plus · grátis no beta',
+    zoomHint: 'Aproxime em Bogotá para ver cada localidade',
+    crimes: {
+      homicidio: 'Homicídio',
+      secuestro: 'Sequestro',
+      lesiones: 'Agressão',
+      hurto_personas: 'Roubo / furto'
+    },
+    sosTitle: 'Precisa de ajuda?',
+    call123: 'Ligar para 123',
+    call123Sub: 'Linha de emergência da Colômbia: polícia, ambulância e bombeiros.',
+    share: 'Compartilhar minha localização',
+    shareSub: 'Envie um link com sua localização para quem quiser.',
+    shared: 'Localização compartilhada.',
+    shareCopied: 'Link copiado. Cole no WhatsApp ou em uma mensagem.',
+    geoError: 'Não foi possível obter sua localização. Verifique a permissão de localização.',
+    checkin: 'Me avise se eu não chegar',
+    checkinSub: 'Em breve no Tranqui Plus: se você não confirmar a tempo, avisamos seu contato.',
+    phrasesTitle: 'Frases em espanhol',
+    phrasesSub: 'Toque ▶ e o app fala em voz alta.',
+    phrases: [
+      'Preciso de ajuda, por favor.',
+      'Por favor, chame a polícia.',
+      'Roubaram meu celular.',
+      'Preciso de um médico.',
+      'Estou perdido. Pode me ajudar a chegar a este endereço?',
+      'Não falo espanhol. Alguém fala inglês?'
+    ],
+    guideTitle: 'Guia contra golpes',
+    guideSub: 'O que mais acontece com viajantes na Colômbia e como evitar.',
+    scams: [
+      ['Bebidas ou panfletos de estranhos', 'Não aceite bebidas, cigarros ou papéis de desconhecidos e não deixe seu copo sozinho. Há casos com drogas como a escopolamina.'],
+      ['Encontros por aplicativo', 'No primeiro encontro, escolha um lugar público e movimentado, avise alguém onde você está e não leve a pessoa à sua hospedagem.'],
+      ['Táxis pegos na rua', 'À noite, peça táxi por aplicativo ou telefone. Evite entrar em um que oferecem na rua.'],
+      ['Falsos policiais', 'A polícia não pede para revisar seu dinheiro ou cartões. Na dúvida, peça para ir ao posto policial (CAI) mais próximo.'],
+      ['Roubo de celular', 'Não use o celular na beira da calçada nem em multidões; em motos, levam rápido. Entre em uma loja para usá-lo.'],
+      ['Caixas eletrônicos e câmbio', 'Use caixas dentro de bancos ou shoppings, de dia. Troque dinheiro só em casas de câmbio.']
+    ],
+    plusTitle: 'Viaje com todo o Tranqui',
+    plusFeatures: [
+      'Detalhe por localidade e bairro nas principais cidades',
+      'Alertas ao entrar em zona vermelha',
+      'Rotas seguras a pé e modo offline',
+      '“Me avise se eu não chegar”'
+    ],
+    pass7: 'Passe 7 dias',
+    pass30: 'Passe 30 dias',
+    year: 'Anual',
+    best: 'O mais escolhido',
+    soon: 'Em breve. Durante o beta, o detalhe de Bogotá é grátis.',
+    hostCta: 'Você tem hostel, hotel ou Airbnb?',
+    hostSub: 'Seus hóspedes podem receber Plus grátis com seu QR de boas-vindas.',
+    disclaimer: 'Tranqui é um guia baseado em dados oficiais; não garante a segurança de nenhum lugar.',
+    streetReportsTitle: 'Relatos na rua',
+    streetSafe: 'Zona Segura',
+    streetUnsafe: 'Zona Insegura',
+    reportTitle: 'Reportar esta localização',
+    reportPlaceholder: 'Escreva seu comentário sobre esta zona...',
+    reportSubmit: 'Publicar relato no mapa',
+    calcTitle: 'Como as cores são calculadas',
+    calcIntro: 'Usamos denúncias oficiais da Polícia Nacional publicadas em datos.gov.co e dados do DANE.',
+    calcSteps: [
+      'Para cada município calculamos a taxa por 100.000 habitantes.',
+      'Municípios pequenos são ajustados em direção à média nacional, para que um único caso não os deixe vermelhos.',
+      'Cada crime é ponderado por gravidade: homicídio ×10, sequestro ×4, roubo ×3, agressão ×2.',
+      'Em Bogotá, cada localidade é comparada com a média da cidade (Secretaria de Segurança de Bogotá).'
+    ],
+    calcImportant: 'Importante: é um guia, não uma garantia. Muitos crimes não são denunciados.'
+  },
+  fr: {
+    locale: 'fr-FR',
+    search: 'Rechercher une ville, un quartier ou une rue…',
+    tabs: { mapa: 'Carte', sos: 'SOS', guia: 'Guide', plus: 'Plus' },
+    locate: 'Où suis-je ?',
+    rojo: 'Risque élevé',
+    amarillo: 'Prudence',
+    verde: 'Risque faible',
+    sin_datos: 'Pas de données',
+    about: 'Comment est-ce calculé ?',
+    close: 'Fermer',
+    population: 'Population',
+    crime: 'Délits',
+    cases: 'Cas',
+    rate: 'pour 100 000',
+    national: 'Colombie',
+    city: 'Bogotá',
+    timesNationalPrefix: 'Indice de délinquance :',
+    timesNationalSuffix: 'la moyenne colombienne.',
+    timesCityPrefix: 'Indice :',
+    timesCitySuffix: 'la moyenne de Bogotá.',
+    mainRisk: 'Risque principal',
+    lowConfidence: 'Petite population : quelques plaintes changent beaucoup les chiffres. Prenez cette note avec prudence.',
+    reasonHomicidioAlto: "Taux d'homicides supérieur à 40 pour 100 000.",
+    periodLabel: 'Période des données',
+    periodConnector: 'au',
+    source: 'Source : Police nationale colombienne via datos.gov.co, DANE.',
+    youAreIn: 'Vous êtes à ou près de',
+    plusBeta: 'Plus · gratuit pendant la bêta',
+    zoomHint: 'Zoomez sur Bogotá pour voir chaque arrondissement',
+    crimes: {
+      homicidio: 'Homicide',
+      secuestro: 'Enlèvement',
+      lesiones: 'Agression',
+      hurto_personas: "Vol / vol à l'arraché"
+    },
+    sosTitle: "Besoin d'aide ?",
+    call123: 'Appeler le 123',
+    call123Sub: "Numéro d'urgence en Colombie : police, ambulance et pompiers.",
+    share: 'Partager ma position',
+    shareSub: 'Envoyez un lien avec votre position à qui vous voulez.',
+    shared: 'Position partagée.',
+    shareCopied: 'Lien copié. Collez-le dans WhatsApp ou un message.',
+    geoError: "Impossible d'obtenir votre position. Vérifiez l'autorisation de localisation.",
+    checkin: "Prévenez si je n'arrive pas",
+    checkinSub: 'Bientôt avec Tranqui Plus : sans confirmation à temps, nous prévenons votre contact.',
+    phrasesTitle: 'Phrases en espagnol',
+    phrasesSub: "Touchez ▶ et l'application les dit à voix haute.",
+    phrases: [
+      "J'ai besoin d'aide, s'il vous plaît.",
+      "Appelez la police, s'il vous plaît.",
+      "On m'a volé mon téléphone.",
+      "J'ai besoin d'un médecin.",
+      'Je suis perdu. Pouvez-vous m’aider à aller à cette adresse ?',
+      "Je ne parle pas espagnol. Quelqu'un parle anglais ?"
+    ],
+    guideTitle: 'Guide anti-arnaques',
+    guideSub: 'Ce qui arrive le plus aux voyageurs en Colombie, et comment l’éviter.',
+    scams: [
+      ['Boissons ou prospectus d’inconnus', 'N’acceptez ni boisson, ni cigarette, ni papier d’un inconnu, et ne laissez jamais votre verre. Des drogues comme la scopolamine ont été utilisées.'],
+      ['Rencontres par application', 'Pour un premier rendez-vous, choisissez un lieu public et animé, dites à quelqu’un où vous êtes et n’amenez pas la personne à votre logement.'],
+      ['Taxis hélés dans la rue', 'La nuit, réservez par application ou par téléphone. Évitez de monter dans un taxi proposé dans la rue.'],
+      ['Faux policiers', 'La police ne demande pas à vérifier votre argent ou vos cartes. En cas de doute, demandez à aller au poste (CAI) le plus proche.'],
+      ['Vol de téléphone', 'N’utilisez pas votre téléphone au bord du trottoir ni dans la foule ; à moto, ils l’arrachent vite. Entrez dans un magasin.'],
+      ['Distributeurs et change', 'Utilisez les distributeurs dans les banques ou centres commerciaux, de jour. Changez de l’argent uniquement dans des bureaux de change.']
+    ],
+    plusTitle: 'Voyagez avec tout Tranqui',
+    plusFeatures: [
+      'Détail par arrondissement et quartier dans les grandes villes',
+      'Alertes en entrant dans une zone rouge',
+      'Itinéraires sûrs à pied et mode hors ligne',
+      '« Prévenez si je n’arrive pas »'
+    ],
+    pass7: 'Pass 7 jours',
+    pass30: 'Pass 30 jours',
+    year: 'Annuel',
+    best: 'Le plus choisi',
+    soon: 'Bientôt. Pendant la bêta, le détail de Bogotá est gratuit.',
+    hostCta: 'Vous gérez une auberge, un hôtel ou un Airbnb ?',
+    hostSub: 'Vos clients peuvent recevoir Plus gratuitement avec votre QR d’accueil.',
+    disclaimer: 'Tranqui est un guide basé sur des données officielles ; il ne garantit la sécurité d’aucun lieu.',
+    streetReportsTitle: 'Signalements de rue',
+    streetSafe: 'Zone Sûre',
+    streetUnsafe: 'Zone Dangereuse',
+    reportTitle: 'Signaler cet endroit',
+    reportPlaceholder: 'Écrivez votre commentaire sur cette zone...',
+    reportSubmit: 'Publier sur la carte',
+    calcTitle: 'Comment les couleurs sont calculées',
+    calcIntro: 'Nous utilisons les plaintes officielles de la Police nationale publiées sur datos.gov.co et les données du DANE.',
+    calcSteps: [
+      'Pour chaque commune, nous calculons le taux pour 100 000 habitants.',
+      'Les petites communes sont ajustées vers la moyenne nationale, pour qu’un seul cas ne les rende pas rouges.',
+      'Chaque délit est pondéré : homicide ×10, enlèvement ×4, vol ×3, agression ×2.',
+      'À Bogotá, chaque arrondissement (localidad) est comparé à la moyenne de la ville.'
+    ],
+    calcImportant: 'Important : c’est un guide, pas une garantie. Beaucoup de délits ne sont jamais signalés.'
+  }
+};
