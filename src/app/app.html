@@ -18,15 +18,15 @@
         [ngModel]="textoBusqueda()"
         (ngModelChange)="textoBusqueda.set($event)" />
 
-      @if (sugerenciasLocalidades().length > 0 || sugerenciasMunicipios().length > 0) {
+      @if (sugerenciasZonas().length > 0 || sugerenciasMunicipios().length > 0) {
         <div class="sugerencias-dropdown">
-          @for (loc of sugerenciasLocalidades(); track loc.feature.properties.cod) {
+          @for (item of sugerenciasZonas(); track item.ciudad.id + '-' + item.feature.properties.cod) {
             <button
               type="button"
               class="sugerencia-item"
-              (click)="seleccionarLocalidad(loc.feature.properties, loc.centro)">
-              <svg class="forma-mini"><use [attr.href]="'#f-' + loc.feature.properties.nivel" /></svg>
-              <span>{{ loc.feature.properties.nombre }}, Bogotá D.C.</span>
+              (click)="seleccionarZona({ zona: item.feature, ciudad: item.ciudad }, item.centro)">
+              <svg class="forma-mini"><use [attr.href]="'#f-' + item.feature.properties.nivel" /></svg>
+              <span>{{ item.feature.properties.nombre }}, {{ item.ciudad.dataset.meta.corto }}</span>
             </button>
           }
           @for (m of sugerenciasMunicipios(); track m.cod) {
@@ -68,31 +68,21 @@
         (mapClick)="onMapClick($event)"
         (idle)="onMapIdle()">
 
-        <!-- Capa oficial de localidades de Bogotá (zoom >= 10) -->
-        @for (loc of bogotaVisibles(); track loc.feature.properties.cod) {
-          <map-polygon [options]="loc.polygonOptions"></map-polygon>
-
-          <map-marker
-            [position]="loc.centro"
-            [options]="loc.markerOptions"
-            [title]="loc.feature.properties.nombre + ' · ' + etiquetaNivel(loc.feature.properties.nivel)"
-            (mapClick)="seleccionarLocalidad(loc.feature.properties)">
-          </map-marker>
+        <!-- Capa oficial de zonas por ciudad: localidades de Bogotá y comunas de Bucaramanga (zoom >= 10) -->
+        @for (item of zonasVisibles(); track item.ciudad.id + '-' + item.zona.properties.cod) {
+          <map-polygon
+            [options]="item.polygonOptions"
+            (polygonClick)="alTocarZona(item.zona, item.ciudad, $event)">
+          </map-polygon>
         }
 
         <!-- Capa oficial de semáforo por municipio (Colombia) -->
         @for (item of municipiosVisibles(); track item.data.cod) {
           <map-circle
             [center]="item.position"
-            [options]="item.circleOptions">
+            [options]="item.circleOptions"
+            (circleClick)="alTocarMunicipio(item.data, $event)">
           </map-circle>
-
-          <map-marker
-            [position]="item.position"
-            [options]="item.markerOptions"
-            [title]="item.data.nombre + ' · ' + etiquetaNivel(item.data.nivel)"
-            (mapClick)="seleccionarMunicipio(item.data)">
-          </map-marker>
         }
 
         <!-- Marcador de ubicación actual del usuario -->
@@ -147,12 +137,9 @@
       </div>
     }
 
-    <!-- Chip morado superior (Plus · gratis en beta / Acércate a Bogotá) -->
+    <!-- Chip morado superior (Plus · gratis en beta / Acércate a Bogotá o Bucaramanga) -->
     @if (pistaTexto()) {
-      <button
-        type="button"
-        class="chip"
-        (click)="zoomActual() < 10 ? irABogotaDetalle() : cambiarTab('plus')">
+      <button type="button" class="chip" (click)="irACiudadDesdePista()">
         {{ pistaTexto() }}
       </button>
     }
@@ -270,12 +257,18 @@
               </tbody>
             </table>
 
-            @if (mun.cod === bogotaCodigo && seguridadService.bogota()) {
+            @if (tieneDetalleCiudad(mun.cod)) {
               <p class="enlace-bogota">
-                <button type="button" class="enlace" (click)="irABogotaDetalle()">
-                  {{ tx().zoomHint }} →
+                <button type="button" class="enlace" (click)="irACiudadDetalle(mun.cod)">
+                  {{ tx().zoomHint(mun.nombre) }} →
                 </button>
               </p>
+            }
+
+            @if (puntoZonaTocado()) {
+              <button type="button" class="btn-reportar-punto" (click)="reportarPuntoTocado()">
+                📍 {{ tx().reportPointHere }}
+              </button>
             }
 
             <p class="pie">
@@ -283,67 +276,83 @@
               {{ tx().source }}
             </p>
           }
-        } @else if (vistaPanel() === 'localidad' && localidadSeleccionada(); as loc) {
+        } @else if (vistaPanel() === 'zona' && zonaSeleccionada(); as sel) {
           @if (prefijoUbicacion()) {
             <small class="prefijo-ubicacion">{{ tx().youAreIn }}</small>
           }
 
           <div class="panel-cab">
             <div>
-              <h2>{{ loc.nombre }}</h2>
-              <small>Bogotá D.C. · <span class="etiqueta-plus">{{ tx().plusBeta }}</span></small>
+              <h2>{{ sel.zona.properties.nombre }}</h2>
+              <small>{{ sel.ciudad.dataset.meta.ciudad }} · <span class="etiqueta-plus">{{ tx().plusBeta }}</span></small>
             </div>
             <button type="button" class="cerrar" [attr.aria-label]="tx().close" (click)="cerrarPanel()">×</button>
           </div>
 
-          <span class="insignia" [class]="loc.nivel">
-            <svg><use [attr.href]="'#f-' + loc.nivel" /></svg>
-            {{ etiquetaNivel(loc.nivel) }}
+          <span class="insignia" [class]="sel.zona.properties.nivel">
+            <svg><use [attr.href]="'#f-' + sel.zona.properties.nivel" /></svg>
+            {{ etiquetaNivel(sel.zona.properties.nivel) }}
           </span>
 
-          @if (loc.nivel !== 'sin_datos') {
+          @if (sel.zona.properties.nivel !== 'sin_datos') {
             <p class="resumen">
-              {{ tx().timesCityPrefix }} <b>{{ formatearNumero(loc.indice, 2) }}×</b> {{ tx().timesCitySuffix }}<br />
-              @if (loc.riesgo_principal) {
-                {{ tx().mainRisk }}: <b>{{ tx().crimes[loc.riesgo_principal] }}</b><br />
+              {{ tx().timesCityPrefix }} <b>{{ formatearNumero(sel.zona.properties.indice, 2) }}×</b>
+              {{ tx().timesCitySuffix(sel.ciudad.dataset.meta.corto) }}<br />
+              @if (sel.zona.properties.riesgo_principal) {
+                {{ tx().mainRisk }}: <b>{{ tx().crimes[sel.zona.properties.riesgo_principal] }}</b><br />
               }
-              {{ tx().population }}: {{ formatearNumero(loc.poblacion) }}
+              {{ tx().population }}: {{ formatearNumero(sel.zona.properties.poblacion) }}
             </p>
           }
 
-          @if (seguridadService.bogota(); as bogData) {
-            @if (seguridadService.tasasReferenciaBogota(); as refBog) {
-              <table>
-                <thead>
-                  <tr>
-                    <th>{{ tx().crime }}</th>
-                    <th class="num">{{ tx().cases }}</th>
-                    <th class="num">{{ tx().rate }}</th>
-                    <th class="num">{{ tx().city }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (d of delitosBogotaOrden; track d.key) {
-                    <tr>
-                      <td>{{ tx().crimes[d.key] }}</td>
-                      <td class="num">{{ formatearNumero(loc.casos[d.key]) }}</td>
-                      <td class="num" [class.alto]="esTasaAltaBogota(loc, d.key)">
-                        {{ formatearNumero(loc.tasas[d.key], 1) }}
-                      </td>
-                      <td class="num">{{ formatearNumero(refBog[d.key], 1) }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+          @if (sel.zona.properties.noche_pct != null) {
+            <div class="aviso">🌙 {{ tx().night(sel.zona.properties.noche_pct) }}</div>
+          }
+
+          <table>
+            <thead>
+              <tr>
+                <th>{{ tx().crime }}</th>
+                <th class="num">{{ tx().cases }}</th>
+                <th class="num">{{ tx().rate }}</th>
+                <th class="num">{{ sel.ciudad.dataset.meta.corto }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of delitosCiudadOrden; track d.key) {
+                <tr>
+                  <td>{{ tx().crimes[d.key] }}</td>
+                  <td class="num">{{ formatearNumero(sel.zona.properties.casos[d.key]) }}</td>
+                  <td class="num" [class.alto]="esTasaAltaCiudad(sel.zona.properties, sel.ciudad, d.key)">
+                    {{ formatearNumero(sel.zona.properties.tasas[d.key], 1) }}
+                  </td>
+                  <td class="num">{{ formatearNumero(sel.ciudad.tasasReferencia[d.key], 1) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          @if (sel.zona.properties.barrios_top?.length) {
+            <h3 class="titulo-barrios">{{ tx().topBarrios }}</h3>
+            <ol class="barrios">
+              @for (b of sel.zona.properties.barrios_top; track b[0]) {
+                <li>{{ b[0] }} <small>({{ formatearNumero(b[1]) }})</small></li>
+              }
+            </ol>
+          }
+
+          @if (puntoZonaTocado()) {
+            <button type="button" class="btn-reportar-punto" (click)="reportarPuntoTocado()">
+              📍 {{ tx().reportPointHere }}
+            </button>
+          }
+
+          <p class="pie">
+            {{ tx().periodLabel }}: {{ formatearPeriodoCiudad(sel.ciudad.dataset.meta) }}.<br />
+            @for (f of sel.ciudad.dataset.meta.fuentes; track f) {
+              {{ f }}<br />
             }
-
-            <p class="pie">
-              {{ tx().periodLabel }}: {{ formatearPeriodoBogota(bogData.meta.anio, bogData.meta.mes_fin) }}.<br />
-              @for (f of bogData.meta.fuentes; track f) {
-                {{ f }}<br />
-              }
-            </p>
-          }
+          </p>
         } @else if (vistaPanel() === 'sos') {
           <div class="panel-cab">
             <h2>{{ tx().sosTitle }}</h2>

@@ -1,9 +1,9 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 export type NivelSeguridad = 'verde' | 'amarillo' | 'rojo';
 export type NivelLocalidad = NivelSeguridad | 'sin_datos';
 export type DelitoKey = 'homicidio' | 'secuestro' | 'lesiones' | 'hurto_personas';
-export type DelitoBogotaKey = 'homicidio' | 'lesiones' | 'hurto_personas';
+export type DelitoCiudadKey = 'homicidio' | 'lesiones' | 'hurto_personas';
 
 export interface DelitoMeta {
   nombre: string;
@@ -58,47 +58,66 @@ export interface GeoJsonGeometry {
   coordinates: number[][][] | number[][][][];
 }
 
-export interface LocalidadBogotaProps {
+export interface ZonaCiudadProps {
   cod: string;
   nombre: string;
   poblacion: number;
-  casos: Record<DelitoBogotaKey, number>;
-  tasas: Record<DelitoBogotaKey, number>;
+  casos: Record<DelitoCiudadKey, number>;
+  tasas: Record<DelitoCiudadKey, number>;
   indice: number;
   nivel: NivelLocalidad;
-  riesgo_principal?: DelitoBogotaKey;
+  riesgo_principal?: DelitoCiudadKey;
+  noche_pct?: number;
+  barrios_top?: [string, number][];
 }
 
-export interface BogotaFeature {
+export interface CiudadFeature {
   type: 'Feature';
   geometry: GeoJsonGeometry;
-  properties: LocalidadBogotaProps;
+  properties: ZonaCiudadProps;
 }
 
-export interface BogotaMeta {
+export interface CiudadMeta {
   ciudad: string;
+  corto: string;
+  cod_muni: string;
   unidad: string;
-  anio: number;
-  mes_fin: number;
+  anio?: number;
+  mes_fin?: number;
+  periodo?: {
+    desde: string;
+    hasta: string;
+  };
   generado: string;
   fuentes: string[];
-  pesos: Record<DelitoBogotaKey, number>;
+  pesos: Record<DelitoCiudadKey, number>;
 }
 
-export interface BogotaDataset {
+export interface CiudadDataset {
   type: 'FeatureCollection';
-  meta: BogotaMeta;
-  features: BogotaFeature[];
+  meta: CiudadMeta;
+  features: CiudadFeature[];
 }
 
-export interface LocalidadEnMapa {
-  feature: BogotaFeature;
+export interface CiudadEnApp {
+  id: string;
+  dataset: CiudadDataset;
   centro: google.maps.LatLngLiteral;
-  paths: google.maps.LatLngLiteral[][];
+  tasasReferencia: Record<DelitoCiudadKey, number>;
 }
 
-export const BOGOTA_CODIGO = '11001';
-export const BOGOTA_CENTRO: google.maps.LatLngLiteral = { lat: 4.65, lng: -74.1 };
+export interface ZonaEnPunto {
+  zona: CiudadFeature;
+  ciudad: CiudadEnApp;
+}
+
+export interface ZonaBusqueda {
+  feature: CiudadFeature;
+  ciudad: CiudadEnApp;
+  centro: google.maps.LatLngLiteral;
+}
+
+export const CIUDADES_ARCHIVOS = ['bogota', 'bucaramanga'] as const;
 
 export const COLORES_SEMAFORO: Record<NivelLocalidad, string> = {
   rojo: '#e0412f',
@@ -121,7 +140,7 @@ export const DELITOS_ORDEN: { key: DelitoKey; label: string }[] = [
   { key: 'hurto_personas', label: 'Hurto a personas' }
 ];
 
-export const DELITOS_BOGOTA_ORDEN: { key: DelitoBogotaKey; label: string }[] = [
+export const DELITOS_CIUDAD_ORDEN: { key: DelitoCiudadKey; label: string }[] = [
   { key: 'homicidio', label: 'Homicidio' },
   { key: 'lesiones', label: 'Lesiones personales' },
   { key: 'hurto_personas', label: 'Hurto a personas' }
@@ -139,10 +158,8 @@ const REMOTE_MUNICIPIOS_URL =
   'https://raw.githubusercontent.com/Lili2075/seguridad-colombia/main/web/data/municipios.json';
 
 const LOCAL_CABECERAS_URL = 'data/cabeceras-colombia.json';
-
-const LOCAL_BOGOTA_URL = 'data/ciudades/bogota.json';
-const REMOTE_BOGOTA_URL =
-  'https://raw.githubusercontent.com/Lili2075/seguridad-colombia/main/web/data/ciudades/bogota.json';
+const REMOTE_CIUDAD_BASE =
+  'https://raw.githubusercontent.com/Lili2075/seguridad-colombia/main/web/data/ciudades';
 
 export function normalizarTexto(texto: string): string {
   return texto
@@ -173,7 +190,7 @@ function obtenerPoligonos(geom: GeoJsonGeometry): number[][][][] {
 }
 
 /**
- * Ray-casting punto-en-polígono para determinar en qué localidad de Bogotá se encuentra el usuario.
+ * Ray-casting punto-en-polígono para determinar en qué localidad o comuna se encuentra el usuario.
  */
 export function dentroDePoligono(lon: number, lat: number, geom: GeoJsonGeometry): boolean {
   return obtenerPoligonos(geom).some(poly => {
@@ -202,20 +219,22 @@ export function anillosGoogleMaps(geom: GeoJsonGeometry): google.maps.LatLngLite
 }
 
 export function centroidePoligono(geom: GeoJsonGeometry): google.maps.LatLngLiteral {
-  const primerAnillo = obtenerPoligonos(geom)[0]?.[0] ?? [];
-  if (primerAnillo.length === 0) return BOGOTA_CENTRO;
-
   let minLat = Infinity;
   let maxLat = -Infinity;
   let minLng = Infinity;
   let maxLng = -Infinity;
 
-  for (const [lng, lat] of primerAnillo) {
-    if (lat < minLat) minLat = lat;
-    if (lat > maxLat) maxLat = lat;
-    if (lng < minLng) minLng = lng;
-    if (lng > maxLng) maxLng = lng;
+  for (const poly of obtenerPoligonos(geom)) {
+    const anillo = poly[0] ?? [];
+    for (const [lng, lat] of anillo) {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
   }
+
+  if (!Number.isFinite(minLat)) return { lat: 4.65, lng: -74.1 };
 
   return {
     lat: (minLat + maxLat) / 2,
@@ -223,31 +242,51 @@ export function centroidePoligono(geom: GeoJsonGeometry): google.maps.LatLngLite
   };
 }
 
+function calcularCentroCiudad(features: CiudadFeature[]): google.maps.LatLngLiteral {
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+
+  for (const f of features) {
+    for (const poly of obtenerPoligonos(f.geometry)) {
+      for (const [lng, lat] of poly[0] ?? []) {
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+      }
+    }
+  }
+
+  if (!Number.isFinite(minLat)) return { lat: 4.65, lng: -74.1 };
+  return { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 };
+}
+
+function calcularTasasReferencia(features: CiudadFeature[]): Record<DelitoCiudadKey, number> {
+  const props = features.map(f => f.properties);
+  const poblacionTotal = props.reduce((acc, p) => acc + p.poblacion, 0);
+  if (poblacionTotal <= 0) {
+    return { homicidio: 0, lesiones: 0, hurto_personas: 0 };
+  }
+
+  const calcularTasa = (delito: DelitoCiudadKey) =>
+    (props.reduce((acc, p) => acc + (p.casos[delito] ?? 0), 0) / poblacionTotal) * 100_000;
+
+  return {
+    homicidio: calcularTasa('homicidio'),
+    lesiones: calcularTasa('lesiones'),
+    hurto_personas: calcularTasa('hurto_personas')
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class SeguridadColombiaService {
   readonly meta = signal<MunicipioMeta | null>(null);
   readonly municipios = signal<MunicipioSeguridad[]>([]);
-  readonly bogota = signal<BogotaDataset | null>(null);
+  readonly ciudades = signal<CiudadEnApp[]>([]);
   readonly cargando = signal(false);
   private readonly cabeceras = signal<Record<string, [number, number]>>({});
-
-  readonly tasasReferenciaBogota = computed<Record<DelitoBogotaKey, number> | null>(() => {
-    const dataset = this.bogota();
-    if (!dataset || dataset.features.length === 0) return null;
-
-    const props = dataset.features.map(f => f.properties);
-    const poblacionTotal = props.reduce((acc, p) => acc + p.poblacion, 0);
-    if (poblacionTotal <= 0) return null;
-
-    const calcularTasa = (delito: DelitoBogotaKey) =>
-      (props.reduce((acc, p) => acc + (p.casos[delito] ?? 0), 0) / poblacionTotal) * 100_000;
-
-    return {
-      homicidio: calcularTasa('homicidio'),
-      lesiones: calcularTasa('lesiones'),
-      hurto_personas: calcularTasa('hurto_personas')
-    };
-  });
 
   /**
    * Carga primero las copias locales empaquetadas en assets para respuesta inmediata/offline
@@ -261,14 +300,18 @@ export class SeguridadColombiaService {
       await Promise.all([
         this.cargarCabecerasLocales(),
         this.cargarMunicipiosDesdeUrl(LOCAL_MUNICIPIOS_URL),
-        this.cargarBogotaDesdeUrl(LOCAL_BOGOTA_URL)
+        ...CIUDADES_ARCHIVOS.map(id =>
+          this.cargarCiudadDesdeUrl(id, `data/ciudades/${id}.json`)
+        )
       ]);
 
       const esJsdom = typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom');
       if (!esJsdom) {
         await Promise.all([
           this.cargarMunicipiosDesdeUrl(REMOTE_MUNICIPIOS_URL, true),
-          this.cargarBogotaDesdeUrl(REMOTE_BOGOTA_URL, true)
+          ...CIUDADES_ARCHIVOS.map(id =>
+            this.cargarCiudadDesdeUrl(id, `${REMOTE_CIUDAD_BASE}/${id}.json`, true)
+          )
         ]);
       }
     } finally {
@@ -293,6 +336,19 @@ export class SeguridadColombiaService {
     this.municipios.set(ordenados);
   }
 
+  establecerCiudad(id: string, dataset: CiudadDataset): void {
+    const item: CiudadEnApp = {
+      id,
+      dataset,
+      centro: calcularCentroCiudad(dataset.features),
+      tasasReferencia: calcularTasasReferencia(dataset.features)
+    };
+    this.ciudades.update(actuales => {
+      const sinPrevio = actuales.filter(c => c.id !== id);
+      return [...sinPrevio, item];
+    });
+  }
+
   private aplicarCabeceras(lista: MunicipioSeguridad[]): MunicipioSeguridad[] {
     const mapa = this.cabeceras();
     if (Object.keys(mapa).length === 0) return lista;
@@ -301,10 +357,6 @@ export class SeguridadColombiaService {
       const coords = mapa[m.cod];
       return coords ? { ...m, lat: coords[0], lon: coords[1] } : m;
     });
-  }
-
-  establecerBogota(dataset: BogotaDataset): void {
-    this.bogota.set(dataset);
   }
 
   masCercano(lat: number, lng: number): MunicipioCercano | null {
@@ -326,10 +378,16 @@ export class SeguridadColombiaService {
     return { municipio: mejor, km: dMin };
   }
 
-  buscarLocalidadEnPunto(lat: number, lng: number): BogotaFeature | null {
-    const dataset = this.bogota();
-    if (!dataset) return null;
-    return dataset.features.find(f => dentroDePoligono(lng, lat, f.geometry)) ?? null;
+  buscarZonaEnPunto(lat: number, lng: number): ZonaEnPunto | null {
+    for (const ciudad of this.ciudades()) {
+      const zona = ciudad.dataset.features.find(f =>
+        dentroDePoligono(lng, lat, f.geometry)
+      );
+      if (zona) {
+        return { zona, ciudad };
+      }
+    }
+    return null;
   }
 
   buscarMunicipios(consulta: string, limite = 6): MunicipioSeguridad[] {
@@ -347,21 +405,24 @@ export class SeguridadColombiaService {
     return coincidencias;
   }
 
-  buscarLocalidades(consulta: string, limite = 4): LocalidadEnMapa[] {
-    const dataset = this.bogota();
+  buscarZonas(consulta: string, limite = 5): ZonaBusqueda[] {
     const q = normalizarTexto(consulta);
-    if (!dataset || q.length < 2) return [];
+    if (q.length < 2) return [];
 
-    const coincidencias: LocalidadEnMapa[] = [];
-    for (const f of dataset.features) {
-      const etiqueta = normalizarTexto(`${f.properties.nombre} Bogota`);
-      if (etiqueta.includes(q)) {
-        coincidencias.push({
-          feature: f,
-          centro: centroidePoligono(f.geometry),
-          paths: anillosGoogleMaps(f.geometry)
-        });
-        if (coincidencias.length >= limite) break;
+    const coincidencias: ZonaBusqueda[] = [];
+    for (const ciudad of this.ciudades()) {
+      for (const f of ciudad.dataset.features) {
+        const etiqueta = normalizarTexto(
+          `${f.properties.nombre} ${ciudad.dataset.meta.corto} ${ciudad.dataset.meta.ciudad}`
+        );
+        if (etiqueta.includes(q)) {
+          coincidencias.push({
+            feature: f,
+            ciudad,
+            centro: centroidePoligono(f.geometry)
+          });
+          if (coincidencias.length >= limite) return coincidencias;
+        }
       }
     }
     return coincidencias;
@@ -398,25 +459,26 @@ export class SeguridadColombiaService {
     }
   }
 
-  private async cargarBogotaDesdeUrl(url: string, soloSiMasReciente = false): Promise<void> {
+  private async cargarCiudadDesdeUrl(
+    id: string,
+    url: string,
+    soloSiMasReciente = false
+  ): Promise<void> {
     try {
       const respuesta = await fetch(url);
       if (!respuesta.ok) return;
-      const datos = (await respuesta.json()) as BogotaDataset;
+      const datos = (await respuesta.json()) as CiudadDataset;
       if (!datos?.meta || !Array.isArray(datos?.features)) return;
 
-      const bogotaActual = this.bogota();
-      if (
-        soloSiMasReciente &&
-        bogotaActual &&
-        datos.meta.generado <= bogotaActual.meta.generado
-      ) {
+      const actual = this.ciudades().find(c => c.id === id);
+      if (soloSiMasReciente && actual && datos.meta.generado <= actual.dataset.meta.generado) {
         return;
       }
 
-      this.establecerBogota(datos);
+      this.establecerCiudad(id, datos);
     } catch {
       // Ignora fallos de red o entorno sin assets locales
     }
   }
 }
+

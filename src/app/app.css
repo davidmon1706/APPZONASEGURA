@@ -378,6 +378,42 @@ th.num {
   margin: 10px 0 0;
 }
 
+.titulo-barrios {
+  margin: 14px 0 4px;
+  font-size: 15px;
+}
+
+.barrios {
+  margin: 4px 0 8px;
+  padding-left: 22px;
+  font-size: 13px;
+}
+
+.barrios li {
+  margin: 2px 0;
+}
+
+.barrios small {
+  color: var(--suave);
+}
+
+.btn-reportar-punto {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: #f4f9f9;
+  color: var(--noche);
+  font: 600 13px Inter, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.btn-reportar-punto:hover {
+  border-color: var(--tqd);
+}
+
 .pie {
   color: var(--suave);
   font-size: 12px;

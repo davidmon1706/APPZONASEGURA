@@ -38,12 +38,13 @@ export interface TextosIdioma {
   cases: string;
   rate: string;
   national: string;
-  city: string;
   timesNationalPrefix: string;
   timesNationalSuffix: string;
   timesCityPrefix: string;
-  timesCitySuffix: string;
+  timesCitySuffix: (ciudad: string) => string;
   mainRisk: string;
+  night: (pct: number) => string;
+  topBarrios: string;
   lowConfidence: string;
   reasonHomicidioAlto: string;
   periodLabel: string;
@@ -51,7 +52,7 @@ export interface TextosIdioma {
   source: string;
   youAreIn: string;
   plusBeta: string;
-  zoomHint: string;
+  zoomHint: (ciudad: string) => string;
   crimes: {
     homicidio: string;
     secuestro: string;
@@ -94,12 +95,13 @@ export interface TextosIdioma {
   calcIntro: string;
   calcSteps: string[];
   calcImportant: string;
+  reportPointHere: string;
 }
 
 export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
   es: {
     locale: 'es-CO',
-    search: 'Buscar ciudad, localidad o calle…',
+    search: 'Buscar ciudad, localidad, comuna o calle…',
     tabs: { mapa: 'Mapa', sos: 'SOS', guia: 'Guía', plus: 'Plus' },
     locate: '¿Dónde estoy?',
     rojo: 'Riesgo alto',
@@ -113,12 +115,13 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     cases: 'Casos',
     rate: 'por 100 mil',
     national: 'Colombia',
-    city: 'Bogotá',
     timesNationalPrefix: 'Índice de delitos:',
     timesNationalSuffix: 'el promedio de Colombia.',
     timesCityPrefix: 'Índice:',
-    timesCitySuffix: 'el promedio de Bogotá.',
+    timesCitySuffix: (ciudad) => `el promedio de ${ciudad}.`,
     mainRisk: 'Riesgo principal',
+    night: (pct) => `${pct} % de estos delitos ocurre de noche (6 p. m. – 6 a. m.).`,
+    topBarrios: 'Barrios con más denuncias',
     lowConfidence: 'Población pequeña: pocas denuncias cambian mucho las cifras. Toma esta calificación con cautela.',
     reasonHomicidioAlto: 'Tasa de homicidio superior a 40 por 100 mil.',
     periodLabel: 'Periodo de datos',
@@ -126,7 +129,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     source: 'Fuente: Policía Nacional vía datos.gov.co, DANE.',
     youAreIn: 'Estás en o cerca de',
     plusBeta: 'Plus · gratis en beta',
-    zoomHint: 'Acércate a Bogotá para ver el detalle por localidad',
+    zoomHint: (ciudad) => `Acércate a ${ciudad} para ver el detalle por zona`,
     crimes: {
       homicidio: 'Homicidio',
       secuestro: 'Secuestro',
@@ -158,7 +161,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     ],
     plusTitle: 'Viaja con todo Tranqui',
     plusFeatures: [
-      'Detalle por localidad y barrio en las ciudades principales',
+      'Detalle por localidad y comuna en Bogotá y Bucaramanga',
       'Alertas al entrar a una zona roja',
       'Rutas seguras a pie y modo sin internet',
       '“Avísame si no llego”'
@@ -167,7 +170,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     pass30: 'Pase 30 días',
     year: 'Anual',
     best: 'El más elegido',
-    soon: 'Muy pronto. Durante la beta, el detalle de Bogotá es gratis.',
+    soon: 'Muy pronto. Durante la beta, el detalle de Bogotá y Bucaramanga es gratis.',
     hostCta: '¿Tienes un hostal, hotel o Airbnb?',
     hostSub: 'Tus huéspedes pueden recibir Plus gratis con tu QR de bienvenida.',
     disclaimer: 'Tranqui es una guía basada en datos oficiales; no garantiza la seguridad de ningún lugar.',
@@ -183,9 +186,10 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
       'Para cada municipio calculamos la tasa por 100.000 habitantes.',
       'Los municipios pequeños se ajustan hacia el promedio nacional, para que un solo caso no los pinte de rojo.',
       'Cada delito se pondera por gravedad: homicidio ×10, secuestro ×4, hurto ×3, lesiones ×2.',
-      'En Bogotá, cada localidad se compara con el promedio de la ciudad (Secretaría de Seguridad de Bogotá).'
+      'En Bogotá y Bucaramanga, cada localidad o comuna se compara con el promedio de su ciudad.'
     ],
-    calcImportant: 'Importante: esto es una guía informativa, no una garantía. Muchos delitos no se denuncian.'
+    calcImportant: 'Importante: esto es una guía informativa, no una garantía. Muchos delitos no se denuncian.',
+    reportPointHere: 'Reportar este punto en la calle'
   },
   en: {
     locale: 'en-US',
@@ -203,12 +207,13 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     cases: 'Cases',
     rate: 'per 100k',
     national: 'Colombia',
-    city: 'Bogotá',
     timesNationalPrefix: 'Crime index:',
     timesNationalSuffix: 'the Colombian average.',
     timesCityPrefix: 'Index:',
-    timesCitySuffix: 'the Bogotá average.',
+    timesCitySuffix: (ciudad) => `the ${ciudad} average.`,
     mainRisk: 'Main risk',
+    night: (pct) => `${pct}% of these crimes happen at night (6 pm – 6 am).`,
+    topBarrios: 'Neighborhoods with the most reports',
     lowConfidence: 'Small population: a few reports can swing the figures a lot. Take this rating with caution.',
     reasonHomicidioAlto: 'Homicide rate above 40 per 100k.',
     periodLabel: 'Data period',
@@ -216,7 +221,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     source: 'Source: Colombian National Police via datos.gov.co, DANE.',
     youAreIn: 'You are in or near',
     plusBeta: 'Plus · free during beta',
-    zoomHint: 'Zoom into Bogotá to see each district',
+    zoomHint: (ciudad) => `Zoom into ${ciudad} to see each area`,
     crimes: {
       homicidio: 'Homicide',
       secuestro: 'Kidnapping',
@@ -255,7 +260,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     ],
     plusTitle: 'Travel with all of Tranqui',
     plusFeatures: [
-      'District and neighborhood detail in major cities',
+      'District and neighborhood detail in Bogotá and Bucaramanga',
       'Alerts when entering a red zone',
       'Safe walking routes and offline mode',
       '“Check on me”'
@@ -264,7 +269,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     pass30: '30-day pass',
     year: 'Yearly',
     best: 'Most popular',
-    soon: 'Coming soon. During the beta, Bogotá detail is free.',
+    soon: 'Coming soon. During the beta, Bogotá and Bucaramanga detail is free.',
     hostCta: 'Do you run a hostel, hotel or Airbnb?',
     hostSub: 'Your guests can get Plus for free with your welcome QR.',
     disclaimer: 'Tranqui is a guide based on official data; it does not guarantee the safety of any place.',
@@ -280,9 +285,10 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
       'For each town we compute the rate per 100,000 residents.',
       'Small towns are adjusted toward the national average, so one single case does not turn them red.',
       'Each crime is weighted by severity: homicide ×10, kidnapping ×4, robbery ×3, assault ×2.',
-      'In Bogotá, each district (localidad) is compared with the city average (Bogotá Security Secretariat).'
+      'In Bogotá and Bucaramanga, each district is compared with its city average.'
     ],
-    calcImportant: 'Important: this is a guide, not a guarantee. Many crimes are never reported.'
+    calcImportant: 'Important: this is a guide, not a guarantee. Many crimes are never reported.',
+    reportPointHere: 'Report this street spot'
   },
   pt: {
     locale: 'pt-BR',
@@ -300,12 +306,13 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     cases: 'Casos',
     rate: 'por 100 mil',
     national: 'Colômbia',
-    city: 'Bogotá',
     timesNationalPrefix: 'Índice de crimes:',
     timesNationalSuffix: 'a média da Colômbia.',
     timesCityPrefix: 'Índice:',
-    timesCitySuffix: 'a média de Bogotá.',
+    timesCitySuffix: (ciudad) => `a média de ${ciudad}.`,
     mainRisk: 'Risco principal',
+    night: (pct) => `${pct}% desses crimes acontecem à noite (18h – 6h).`,
+    topBarrios: 'Bairros com mais denúncias',
     lowConfidence: 'População pequena: poucas denúncias mudam muito os números. Use esta classificação com cautela.',
     reasonHomicidioAlto: 'Taxa de homicídios acima de 40 por 100 mil.',
     periodLabel: 'Período dos dados',
@@ -313,7 +320,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     source: 'Fonte: Polícia Nacional da Colômbia via datos.gov.co, DANE.',
     youAreIn: 'Você está em ou perto de',
     plusBeta: 'Plus · grátis no beta',
-    zoomHint: 'Aproxime em Bogotá para ver cada localidade',
+    zoomHint: (ciudad) => `Aproxime em ${ciudad} para ver cada zona`,
     crimes: {
       homicidio: 'Homicídio',
       secuestro: 'Sequestro',
@@ -352,7 +359,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     ],
     plusTitle: 'Viaje com todo o Tranqui',
     plusFeatures: [
-      'Detalhe por localidade e bairro nas principais cidades',
+      'Detalhe por zona e bairro em Bogotá e Bucaramanga',
       'Alertas ao entrar em zona vermelha',
       'Rotas seguras a pé e modo offline',
       '“Me avise se eu não chegar”'
@@ -361,7 +368,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     pass30: 'Passe 30 dias',
     year: 'Anual',
     best: 'O mais escolhido',
-    soon: 'Em breve. Durante o beta, o detalhe de Bogotá é grátis.',
+    soon: 'Em breve. Durante o beta, o detalhe de Bogotá e Bucaramanga é grátis.',
     hostCta: 'Você tem hostel, hotel ou Airbnb?',
     hostSub: 'Seus hóspedes podem receber Plus grátis com seu QR de boas-vindas.',
     disclaimer: 'Tranqui é um guia baseado em dados oficiais; não garante a segurança de nenhum lugar.',
@@ -377,9 +384,10 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
       'Para cada município calculamos a taxa por 100.000 habitantes.',
       'Municípios pequenos são ajustados em direção à média nacional, para que um único caso não os deixe vermelhos.',
       'Cada crime é ponderado por gravidade: homicídio ×10, sequestro ×4, roubo ×3, agressão ×2.',
-      'Em Bogotá, cada localidade é comparada com a média da cidade (Secretaria de Segurança de Bogotá).'
+      'Em Bogotá e Bucaramanga, cada zona é comparada com a média da sua cidade.'
     ],
-    calcImportant: 'Importante: é um guia, não uma garantia. Muitos crimes não são denunciados.'
+    calcImportant: 'Importante: é um guia, não uma garantia. Muitos crimes não são denunciados.',
+    reportPointHere: 'Reportar este ponto na rua'
   },
   fr: {
     locale: 'fr-FR',
@@ -397,12 +405,13 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     cases: 'Cas',
     rate: 'pour 100 000',
     national: 'Colombie',
-    city: 'Bogotá',
     timesNationalPrefix: 'Indice de délinquance :',
     timesNationalSuffix: 'la moyenne colombienne.',
     timesCityPrefix: 'Indice :',
-    timesCitySuffix: 'la moyenne de Bogotá.',
+    timesCitySuffix: (ciudad) => `la moyenne de ${ciudad}.`,
     mainRisk: 'Risque principal',
+    night: (pct) => `${pct} % de ces délits ont lieu la nuit (18 h – 6 h).`,
+    topBarrios: 'Quartiers avec le plus de plaintes',
     lowConfidence: 'Petite population : quelques plaintes changent beaucoup les chiffres. Prenez cette note avec prudence.',
     reasonHomicidioAlto: "Taux d'homicides supérieur à 40 pour 100 000.",
     periodLabel: 'Période des données',
@@ -410,7 +419,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     source: 'Source : Police nationale colombienne via datos.gov.co, DANE.',
     youAreIn: 'Vous êtes à ou près de',
     plusBeta: 'Plus · gratuit pendant la bêta',
-    zoomHint: 'Zoomez sur Bogotá pour voir chaque arrondissement',
+    zoomHint: (ciudad) => `Zoomez sur ${ciudad} pour voir chaque quartier`,
     crimes: {
       homicidio: 'Homicide',
       secuestro: 'Enlèvement',
@@ -449,7 +458,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     ],
     plusTitle: 'Voyagez avec tout Tranqui',
     plusFeatures: [
-      'Détail par arrondissement et quartier dans les grandes villes',
+      'Détail par quartier à Bogotá et Bucaramanga',
       'Alertes en entrant dans une zone rouge',
       'Itinéraires sûrs à pied et mode hors ligne',
       '« Prévenez si je n’arrive pas »'
@@ -458,7 +467,7 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     pass30: 'Pass 30 jours',
     year: 'Annuel',
     best: 'Le plus choisi',
-    soon: 'Bientôt. Pendant la bêta, le détail de Bogotá est gratuit.',
+    soon: 'Bientôt. Pendant la bêta, le détail de Bogotá et Bucaramanga est gratuit.',
     hostCta: 'Vous gérez une auberge, un hôtel ou un Airbnb ?',
     hostSub: 'Vos clients peuvent recevoir Plus gratuitement avec votre QR d’accueil.',
     disclaimer: 'Tranqui est un guide basé sur des données officielles ; il ne garantit la sécurité d’aucun lieu.',
@@ -474,8 +483,10 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
       'Pour chaque commune, nous calculons le taux pour 100 000 habitants.',
       'Les petites communes sont ajustées vers la moyenne nationale, pour qu’un seul cas ne les rende pas rouges.',
       'Chaque délit est pondéré : homicide ×10, enlèvement ×4, vol ×3, agression ×2.',
-      'À Bogotá, chaque arrondissement (localidad) est comparé à la moyenne de la ville.'
+      'À Bogotá et Bucaramanga, chaque quartier est comparé à la moyenne de sa ville.'
     ],
-    calcImportant: 'Important : c’est un guide, pas une garantie. Beaucoup de délits ne sont jamais signalés.'
+    calcImportant: 'Important : c’est un guide, pas une garantie. Beaucoup de délits ne sont jamais signalés.',
+    reportPointHere: 'Signaler cet endroit dans la rue'
   }
 };
+

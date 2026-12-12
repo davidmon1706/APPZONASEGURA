@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 import {
-  BogotaDataset,
+  CiudadDataset,
   MunicipiosDataset,
   SeguridadColombiaService
 } from './services/seguridad-colombia.service';
@@ -52,6 +52,21 @@ const MOCK_DATASET: MunicipiosDataset = {
       tasas: { homicidio: 13.9, secuestro: 0.2, lesiones: 189.9, hurto_personas: 1392.4 }
     },
     {
+      cod: '68001',
+      nombre: 'Bucaramanga',
+      depto: 'Santander',
+      lat: 7.11935,
+      lon: -73.12274,
+      poblacion: 615000,
+      nivel: 'amarillo',
+      indice: 1.1,
+      percentil: 75,
+      razones: ['indice_medio'],
+      baja_confianza: false,
+      casos: { homicidio: 120, secuestro: 1, lesiones: 1500, hurto_personas: 5000 },
+      tasas: { homicidio: 19.5, secuestro: 0.2, lesiones: 243.9, hurto_personas: 813.0 }
+    },
+    {
       cod: '05001',
       nombre: 'Medellín',
       depto: 'Antioquia',
@@ -69,14 +84,16 @@ const MOCK_DATASET: MunicipiosDataset = {
   ]
 };
 
-const MOCK_BOGOTA: BogotaDataset = {
+const MOCK_BOGOTA: CiudadDataset = {
   type: 'FeatureCollection',
   meta: {
     ciudad: 'Bogotá D.C.',
+    corto: 'Bogotá',
+    cod_muni: '11001',
     unidad: 'localidad',
     anio: 2026,
     mes_fin: 10,
-    generado: '2026-12-02T21:08:18+00:00',
+    generado: '2026-12-12T02:56:26+00:00',
     fuentes: ['Secretaría Distrital de Seguridad (OAIEE)', 'Secretaría Distrital de Planeación'],
     pesos: { homicidio: 10, lesiones: 2, hurto_personas: 3 }
   },
@@ -104,6 +121,54 @@ const MOCK_BOGOTA: BogotaDataset = {
         indice: 1.35,
         nivel: 'amarillo',
         riesgo_principal: 'hurto_personas'
+      }
+    }
+  ]
+};
+
+const MOCK_BUCARAMANGA: CiudadDataset = {
+  type: 'FeatureCollection',
+  meta: {
+    ciudad: 'Bucaramanga',
+    corto: 'Bucaramanga',
+    cod_muni: '68001',
+    unidad: 'comuna',
+    periodo: { desde: '2025-10-01', hasta: '2026-09-30' },
+    generado: '2026-12-12T02:56:29+00:00',
+    fuentes: ['Alcaldía de Bucaramanga'],
+    pesos: { homicidio: 10, lesiones: 2, hurto_personas: 3 }
+  },
+  features: [
+    {
+      type: 'Feature',
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [
+            [
+              [-73.13, 7.1],
+              [-73.1, 7.1],
+              [-73.1, 7.13],
+              [-73.13, 7.13],
+              [-73.13, 7.1]
+            ]
+          ]
+        ]
+      },
+      properties: {
+        cod: '12',
+        nombre: 'Cabecera del Llano',
+        poblacion: 45000,
+        casos: { homicidio: 2, lesiones: 80, hurto_personas: 650 },
+        tasas: { homicidio: 4.4, lesiones: 177.8, hurto_personas: 1444.4 },
+        indice: 0.9,
+        nivel: 'amarillo',
+        riesgo_principal: 'hurto_personas',
+        noche_pct: 48,
+        barrios_top: [
+          ['Cabecera del Llano', 210],
+          ['Sotomayor', 180]
+        ]
       }
     }
   ]
@@ -190,10 +255,11 @@ describe('App', () => {
     expect(app.municipiosVisibles().some(m => m.data.nivel === 'rojo')).toBe(false);
   });
 
-  it('should detect Bogotá locality, switch layers by zoom, switch tabs, and change language', () => {
+  it('should detect Bogotá and Bucaramanga zones, switch layers by zoom, and switch tabs/language', () => {
     const servicio = TestBed.inject(SeguridadColombiaService);
     servicio.establecerDataset(MOCK_DATASET);
-    servicio.establecerBogota(MOCK_BOGOTA);
+    servicio.establecerCiudad('bogota', MOCK_BOGOTA);
+    servicio.establecerCiudad('bucaramanga', MOCK_BUCARAMANGA);
 
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
@@ -201,18 +267,25 @@ describe('App', () => {
     app.center.set({ lat: 4.65, lng: -74.06 });
     app.zoomActual.set(12);
 
-    expect(app.localidadActual()?.properties.nombre).toBe('Chapinero');
-    expect(app.bogotaVisibles().map(l => l.feature.properties.nombre)).toContain('Chapinero');
+    expect(app.zonaActual()?.zona.properties.nombre).toBe('Chapinero');
+    expect(app.zonasVisibles().map(z => z.zona.properties.nombre)).toContain('Chapinero');
     expect(app.municipiosVisibles().some(m => m.data.cod === '11001')).toBe(false);
 
-    app.zoomActual.set(8);
-    expect(app.bogotaVisibles().length).toBe(0);
-    expect(app.municipiosVisibles().some(m => m.data.cod === '11001')).toBe(true);
+    // Probar Bucaramanga (MultiPolygon + periodo + barrios_top)
+    app.center.set({ lat: 7.115, lng: -73.115 });
+    expect(app.zonaActual()?.zona.properties.nombre).toBe('Cabecera del Llano');
+    expect(app.zonasVisibles().map(z => z.zona.properties.nombre)).toContain('Cabecera del Llano');
+    expect(app.municipiosVisibles().some(m => m.data.cod === '68001')).toBe(false);
 
-    app.textoBusqueda.set('chapinero');
+    app.zoomActual.set(8);
+    expect(app.zonasVisibles().length).toBe(0);
+    expect(app.municipiosVisibles().some(m => m.data.cod === '68001')).toBe(true);
+
+    app.textoBusqueda.set('cabecera del llano');
     app.buscarDireccion();
-    expect(app.localidadSeleccionada()?.nombre).toBe('Chapinero');
-    expect(app.vistaPanel()).toBe('localidad');
+    expect(app.zonaSeleccionada()?.zona.properties.nombre).toBe('Cabecera del Llano');
+    expect(app.zonaSeleccionada()?.zona.properties.noche_pct).toBe(48);
+    expect(app.vistaPanel()).toBe('zona');
 
     app.cambiarTab('sos');
     expect(app.vistaPanel()).toBe('sos');
@@ -244,5 +317,29 @@ describe('App', () => {
     const duitama = servicio.municipios().find(m => m.cod === '15238');
     expect(duitama?.lat).toBe(5.82296);
     expect(duitama?.lon).toBe(-73.03063);
+  });
+
+  it('should open city zone panel on polygon click and allow street reporting at that spot', () => {
+    const servicio = TestBed.inject(SeguridadColombiaService);
+    servicio.establecerDataset(MOCK_DATASET);
+    servicio.establecerCiudad('bogota', MOCK_BOGOTA);
+    servicio.establecerCiudad('bucaramanga', MOCK_BUCARAMANGA);
+
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    const bgaCiudad = servicio.ciudades().find(c => c.id === 'bucaramanga')!;
+    const fakeEvent = {
+      latLng: { lat: () => 7.1155, lng: () => -73.112 }
+    } as unknown as google.maps.PolyMouseEvent;
+
+    app.alTocarZona(MOCK_BUCARAMANGA.features[0], bgaCiudad, fakeEvent);
+    expect(app.vistaPanel()).toBe('zona');
+    expect(app.zonaSeleccionada()?.zona.properties.nombre).toBe('Cabecera del Llano');
+    expect(app.puntoZonaTocado()).toEqual({ lat: 7.1155, lng: -73.112 });
+
+    app.reportarPuntoTocado();
+    expect(app.vistaPanel()).toBe('reporte');
+    expect(app.coordenadasSeleccionadas()).toEqual({ lat: 7.1155, lng: -73.112 });
   });
 });
