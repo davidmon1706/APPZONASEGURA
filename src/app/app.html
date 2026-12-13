@@ -65,6 +65,7 @@
         [center]="center()"
         [zoom]="zoom()"
         [options]="mapOptions"
+        (mapDragstart)="onMapDragStart()"
         (mapClick)="onMapClick($event)"
         (idle)="onMapIdle()">
 
@@ -85,12 +86,19 @@
           </map-circle>
         }
 
-        <!-- Marcador de ubicación actual del usuario -->
+        <!-- Radio de precisión y marcador de ubicación actual del usuario -->
         @if (ubicacionUsuario()) {
+          <map-circle
+            [center]="ubicacionUsuario()!"
+            [radius]="radioPrecisionUbicacion()"
+            [options]="circuloPrecisionOptions">
+          </map-circle>
+
           <map-marker
             [position]="ubicacionUsuario()!"
             [options]="marcadorUsuarioOptions"
-            [title]="tx().youAreIn">
+            [title]="tx().youAreIn"
+            (mapClick)="centrarEnMiUbicacion()">
           </map-marker>
         }
 
@@ -151,22 +159,49 @@
       <button type="button" aria-label="Alejar" (click)="alejar()">−</button>
     </div>
 
-    <!-- Botón flotante turquesa: ¿Dónde estoy? -->
+    @if (errorUbicacion()) {
+      <div class="aviso-gps" role="alert">
+        <span>{{ errorUbicacion() }}</span>
+        <button
+          type="button"
+          class="cerrar-gps"
+          [attr.aria-label]="tx().close"
+          (click)="descartarErrorUbicacion()">
+          ×
+        </button>
+      </div>
+    }
+
+    <!-- Botón flotante turquesa: ¿Dónde estoy? / Ubicación en vivo -->
     <button
       id="btn-ubicacion"
       type="button"
       class="btn-flotante"
+      [class.siguiendo]="siguiendoUbicacion() && ubicacionUsuario() !== null"
+      [attr.aria-pressed]="siguiendoUbicacion() && ubicacionUsuario() !== null"
       (click)="centrarEnMiUbicacion()">
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="4" fill="currentColor" />
-        <path
-          d="M12 2v3M12 19v3M2 12h3M19 12h3"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round" />
-        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" />
-      </svg>
-      <span>{{ tx().locate }}</span>
+      @if (siguiendoUbicacion() && ubicacionUsuario() !== null && !ubicandoGPS()) {
+        <span class="punto-vivo" aria-hidden="true"></span>
+      } @else {
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" fill="currentColor" />
+          <path
+            d="M12 2v3M12 19v3M2 12h3M19 12h3"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round" />
+          <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" />
+        </svg>
+      }
+      <span>
+        {{
+          ubicandoGPS()
+            ? tx().locating
+            : siguiendoUbicacion() && ubicacionUsuario() !== null
+              ? tx().trackingActive
+              : tx().locate
+        }}
+      </span>
     </button>
 
     <!-- Leyenda inferior izquierda -->

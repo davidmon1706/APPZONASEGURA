@@ -636,12 +636,59 @@ th.num {
   gap: 8px;
   background: var(--tq);
   color: var(--noche);
-  border: 0;
+  border: 2px solid transparent;
   border-radius: 999px;
   padding: 12px 20px;
   font: 600 15px Inter, sans-serif;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(11, 37, 48, 0.3);
+}
+
+.btn-flotante.siguiendo {
+  background: var(--noche);
+  color: #ffffff;
+  border-color: var(--tq);
+}
+
+.punto-vivo {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2ee68a;
+  box-shadow: 0 0 0 3px rgba(46, 230, 138, 0.28);
+  flex-shrink: 0;
+}
+
+.aviso-gps {
+  position: absolute;
+  z-index: 1050;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 76px;
+  width: max-content;
+  max-width: min(92vw, 420px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--noche);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 8px 24px rgba(11, 37, 48, 0.32);
+}
+
+.cerrar-gps {
+  background: none;
+  border: 0;
+  color: #b7ccd3;
+  font-size: 20px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .tabbar {
@@ -740,6 +787,7 @@ th.num {
   }
 
   .app-shell.panel-abierto .btn-flotante,
+  .app-shell.panel-abierto .aviso-gps,
   .app-shell.panel-abierto #leyenda,
   .app-shell.panel-abierto .controles-zoom {
     display: none;

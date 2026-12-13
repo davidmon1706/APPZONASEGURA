@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   NgZone,
+  OnDestroy,
   OnInit,
   signal,
   ViewChild
@@ -13,7 +14,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GoogleMap, MapCircle, MapInfoWindow, MapMarker, MapPolygon } from '@angular/google-maps';
 import { Capacitor } from '@capacitor/core';
-import { Geolocation } from '@capacitor/geolocation';
+import { Geolocation, type Position } from '@capacitor/geolocation';
 import {
   FRASES_ES,
   IDIOMAS,
@@ -98,10 +99,14 @@ function idiomaInicial(): IdiomaCodigo {
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class App implements OnInit, AfterViewInit {
+export class App implements OnInit, AfterViewInit, OnDestroy {
   private readonly ngZone = inject(NgZone);
   readonly seguridadService = inject(SeguridadColombiaService);
   private inputConAutocomplete: HTMLInputElement | null = null;
+  private watchUbicacionId: string | null = null;
+  private seguimientoEnCurso: Promise<void> | null = null;
+  private gpsYaCentrado = false;
+  private mostrarErrorGPS = false;
 
   @ViewChild(GoogleMap) mapa?: GoogleMap;
   @ViewChild(MapInfoWindow) infoWindow?: MapInfoWindow;
@@ -145,10 +150,38 @@ export class App implements OnInit, AfterViewInit {
     zIndex: 5
   };
 
-  // Ubicación del usuario
+  // Ubicación del usuario en tiempo real
   ubicacionUsuario = signal<google.maps.LatLngLiteral | null>(null);
+  precisionUbicacion = signal<number | null>(null);
+  siguiendoUbicacion = signal(true);
+  ubicandoGPS = signal(false);
+  tipoErrorUbicacion = signal<'https' | 'denegado' | 'generico' | null>(null);
   prefijoUbicacion = signal(false);
   avisoFueraColombia = signal(false);
+
+  readonly errorUbicacion = computed(() => {
+    const tipo = this.tipoErrorUbicacion();
+    if (!tipo) return '';
+    if (tipo === 'https') return this.tx().geoHttpsError;
+    if (tipo === 'denegado') return this.tx().geoDeniedError;
+    return this.tx().geoError;
+  });
+
+  readonly radioPrecisionUbicacion = computed(() => {
+    const precision = this.precisionUbicacion();
+    if (precision == null || !Number.isFinite(precision)) return 35;
+    return Math.min(Math.max(precision, 15), 500);
+  });
+
+  readonly circuloPrecisionOptions: google.maps.CircleOptions = {
+    fillColor: '#12b5ae',
+    fillOpacity: 0.16,
+    strokeColor: '#0a7c78',
+    strokeOpacity: 0.45,
+    strokeWeight: 1.5,
+    clickable: false,
+    zIndex: 4
+  };
 
   // Estado de reportes colaborativos de calle
   coordenadasSeleccionadas = signal<google.maps.LatLngLiteral | null>(null);
@@ -343,11 +376,15 @@ export class App implements OnInit, AfterViewInit {
   });
 
   async ngOnInit() {
-    await Promise.all([this.obtenerUbicacionGPS(), this.seguridadService.cargarDatos()]);
+    await Promise.all([this.iniciarSeguimientoUbicacion(false), this.seguridadService.cargarDatos()]);
   }
 
   ngAfterViewInit() {
     this.inicializarAutocompletado();
+  }
+
+  ngOnDestroy() {
+    void this.detenerSeguimientoUbicacion();
   }
 
   cambiarIdioma(nuevo: IdiomaCodigo) {
@@ -394,43 +431,265 @@ export class App implements OnInit, AfterViewInit {
       if (!location) return;
 
       this.ngZone.run(() => {
-        this.center.set({ lat: location.lat(), lng: location.lng() });
-        this.actualizarZoom(15);
+        this.moverMapa({ lat: location.lat(), lng: location.lng() }, 15, false);
         this.textoBusqueda.set(place.formatted_address ?? place.name ?? input.value);
       });
     });
   }
 
-  private async obtenerUbicacionGPS() {
-    try {
-      if (Capacitor.isNativePlatform()) {
+  private esContextoSeguroWeb(): boolean {
+    if (Capacitor.isNativePlatform()) return true;
+    if (typeof window !== 'undefined' && window.isSecureContext === false) return false;
+    return true;
+  }
+
+  private tieneApiGeolocalizacion(): boolean {
+    if (Capacitor.isNativePlatform()) return true;
+    return (
+      typeof navigator !== 'undefined' &&
+      'geolocation' in navigator &&
+      Boolean(navigator.geolocation)
+    );
+  }
+
+  private clasificarErrorGPS(error: unknown): 'https' | 'denegado' | 'generico' {
+    if (!this.esContextoSeguroWeb()) return 'https';
+    const code = (error as { code?: number })?.code;
+    const msg = String((error as { message?: string })?.message ?? '').toLowerCase();
+    if (code === 1 || msg.includes('denied') || msg.includes('permission')) {
+      return 'denegado';
+    }
+    return 'generico';
+  }
+
+  private async asegurarPermisoUbicacion(): Promise<boolean> {
+    if (!this.esContextoSeguroWeb()) {
+      this.tipoErrorUbicacion.set('https');
+      return false;
+    }
+    if (!this.tieneApiGeolocalizacion()) {
+      this.tipoErrorUbicacion.set('generico');
+      return false;
+    }
+    if (Capacitor.isNativePlatform()) {
+      try {
         const permisos = await Geolocation.checkPermissions();
         if (permisos.location !== 'granted' && permisos.coarseLocation !== 'granted') {
           const solicitados = await Geolocation.requestPermissions();
           if (solicitados.location !== 'granted' && solicitados.coarseLocation !== 'granted') {
-            return;
+            this.tipoErrorUbicacion.set('denegado');
+            return false;
           }
         }
+      } catch (error) {
+        this.tipoErrorUbicacion.set(this.clasificarErrorGPS(error));
+        return false;
       }
+    }
+    return true;
+  }
 
-      const posicion = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: 5000
-      });
-      const coords = {
-        lat: posicion.coords.latitude,
-        lng: posicion.coords.longitude
-      };
-      this.center.set(coords);
-      this.ubicacionUsuario.set(coords);
+  private moverMapa(
+    coords: google.maps.LatLngLiteral,
+    zoomObjetivo?: number,
+    seguir = false
+  ) {
+    this.siguiendoUbicacion.set(seguir);
+    this.center.set({ lat: coords.lat, lng: coords.lng });
+    if (typeof zoomObjetivo === 'number') {
+      this.actualizarZoom(zoomObjetivo);
+    }
+  }
+
+  private aplicarPosicionGPS(posicion: Position, forzarCentro = false) {
+    const coords: google.maps.LatLngLiteral = {
+      lat: posicion.coords.latitude,
+      lng: posicion.coords.longitude
+    };
+    const primeraLectura = !this.gpsYaCentrado;
+
+    this.tipoErrorUbicacion.set(null);
+    this.ubicandoGPS.set(false);
+    this.ubicacionUsuario.set(coords);
+    this.precisionUbicacion.set(
+      Number.isFinite(posicion.coords.accuracy) ? posicion.coords.accuracy : null
+    );
+
+    if (this.siguiendoUbicacion() || forzarCentro) {
+      this.gpsYaCentrado = true;
+      const zoomObjetivo =
+        primeraLectura || forzarCentro ? Math.max(this.zoomActual(), 14) : undefined;
+      this.moverMapa(coords, zoomObjetivo, true);
+
+      if (
+        this.prefijoUbicacion() &&
+        (this.vistaPanel() === 'zona' || this.vistaPanel() === 'municipio')
+      ) {
+        this.mostrarDetalleDePuntoUsuario(coords, false);
+      }
+    }
+  }
+
+  private mostrarDetalleDePuntoUsuario(
+    pos: google.maps.LatLngLiteral,
+    abrirPanel = true
+  ) {
+    const encontrada = this.seguridadService.buscarZonaEnPunto(pos.lat, pos.lng);
+    if (encontrada) {
+      const actual = this.zonaSeleccionada();
+      const cambio =
+        actual?.ciudad.id !== encontrada.ciudad.id ||
+        actual?.zona.properties.cod !== encontrada.zona.properties.cod;
+      if (abrirPanel || this.vistaPanel() === 'municipio' || cambio) {
+        this.puntoZonaTocado.set({ ...pos });
+        this.avisoFueraColombia.set(false);
+        this.prefijoUbicacion.set(true);
+        this.seleccionarZona(encontrada);
+      }
+      return;
+    }
+
+    const cercano = this.seguridadService.masCercano(pos.lat, pos.lng);
+    if (!cercano) return;
+
+    const cambioMun = this.municipioSeleccionado()?.cod !== cercano.municipio.cod;
+    if (abrirPanel || this.vistaPanel() === 'zona' || cambioMun) {
+      this.puntoZonaTocado.set(cercano.km <= 60 ? { ...pos } : null);
+      this.avisoFueraColombia.set(cercano.km > 60);
+      this.prefijoUbicacion.set(true);
+      this.seleccionarMunicipio(cercano.municipio);
+    }
+  }
+
+  private async detenerSeguimientoUbicacion() {
+    const id = this.watchUbicacionId;
+    if (!id) return;
+    this.watchUbicacionId = null;
+    try {
+      await Geolocation.clearWatch({ id });
+    } catch {
+      // Watcher ya cerrado
+    }
+  }
+
+  /** Inicia la lectura y seguimiento GPS en tiempo real sin bloquear el mapa si el usuario se mueve. */
+  async iniciarSeguimientoUbicacion(reportarError = false) {
+    if (reportarError) {
+      this.mostrarErrorGPS = true;
+      this.tipoErrorUbicacion.set(null);
+    }
+
+    if (this.seguimientoEnCurso) {
+      await this.seguimientoEnCurso;
+      return;
+    }
+
+    const tarea = this.ejecutarSeguimientoUbicacion();
+    this.seguimientoEnCurso = tarea;
+    try {
+      await tarea;
+    } finally {
+      if (this.seguimientoEnCurso === tarea) {
+        this.seguimientoEnCurso = null;
+      }
+    }
+  }
+
+  private async ejecutarSeguimientoUbicacion() {
+    const permitido = await this.asegurarPermisoUbicacion();
+    if (!permitido) {
+      this.siguiendoUbicacion.set(false);
+      this.ubicandoGPS.set(false);
+      if (!this.mostrarErrorGPS) {
+        this.tipoErrorUbicacion.set(null);
+      }
+      return;
+    }
+
+    if (!this.ubicacionUsuario()) {
+      this.ubicandoGPS.set(true);
+    }
+
+    let permisoDenegado = false;
+    if (!this.ubicacionUsuario() || this.mostrarErrorGPS) {
+      try {
+        const posicion = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 30000
+        });
+        this.aplicarPosicionGPS(posicion, this.mostrarErrorGPS);
+      } catch (error) {
+        const tipo = this.clasificarErrorGPS(error);
+        if (tipo === 'denegado') {
+          permisoDenegado = true;
+          this.siguiendoUbicacion.set(false);
+        }
+        if (this.mostrarErrorGPS) {
+          this.tipoErrorUbicacion.set(tipo);
+        }
+        console.warn('No se pudo obtener el GPS inicial:', error);
+      } finally {
+        this.ubicandoGPS.set(false);
+      }
+    } else {
+      this.ubicandoGPS.set(false);
+    }
+
+    if (permisoDenegado || this.watchUbicacionId) return;
+
+    try {
+      this.watchUbicacionId = await Geolocation.watchPosition(
+        {
+          enableHighAccuracy: true,
+          timeout: 15000,
+          maximumAge: 10000,
+          minimumUpdateInterval: 3000,
+          interval: 4000
+        },
+        (posicion, err) => {
+          this.ngZone.run(() => {
+            if (posicion) {
+              this.aplicarPosicionGPS(posicion);
+              return;
+            }
+            if (err) {
+              const tipo = this.clasificarErrorGPS(err);
+              if (tipo === 'denegado') {
+                this.siguiendoUbicacion.set(false);
+                void this.detenerSeguimientoUbicacion();
+              }
+              if (!this.ubicacionUsuario() && this.mostrarErrorGPS) {
+                this.tipoErrorUbicacion.set(tipo);
+              }
+              this.ubicandoGPS.set(false);
+            }
+          });
+        }
+      );
     } catch (error) {
-      console.warn('No se pudo obtener el GPS, usando ubicación por defecto:', error);
+      if (this.mostrarErrorGPS && !this.ubicacionUsuario()) {
+        this.tipoErrorUbicacion.set(this.clasificarErrorGPS(error));
+      }
+      console.warn('No se pudo iniciar seguimiento GPS continuo:', error);
+    }
+  }
+
+  descartarErrorUbicacion() {
+    this.mostrarErrorGPS = false;
+    this.tipoErrorUbicacion.set(null);
+  }
+
+  onMapDragStart() {
+    if (this.siguiendoUbicacion()) {
+      this.siguiendoUbicacion.set(false);
     }
   }
 
   private actualizarZoom(nuevoZoom: number) {
     this.zoom.set(nuevoZoom);
     this.zoomActual.set(nuevoZoom);
+    this.mapa?.googleMap?.setZoom(nuevoZoom);
   }
 
   acercar() {
@@ -445,28 +704,24 @@ export class App implements OnInit, AfterViewInit {
 
   async centrarEnMiUbicacion() {
     this.avisoFueraColombia.set(false);
-    let coords = this.ubicacionUsuario();
-    if (!coords) {
-      await this.obtenerUbicacionGPS();
-      coords = this.ubicacionUsuario();
+    this.tipoErrorUbicacion.set(null);
+    this.siguiendoUbicacion.set(true);
+
+    if (!this.ubicacionUsuario() || (!this.watchUbicacionId && this.tieneApiGeolocalizacion())) {
+      await this.iniciarSeguimientoUbicacion(true);
     }
 
-    const pos = coords ?? this.center();
-    this.center.set(pos);
-    this.actualizarZoom(12);
-    this.prefijoUbicacion.set(true);
-
-    const encontrada = this.seguridadService.buscarZonaEnPunto(pos.lat, pos.lng);
-    if (encontrada) {
-      this.seleccionarZona(encontrada);
+    const pos = this.ubicacionUsuario();
+    if (!pos) {
+      this.siguiendoUbicacion.set(false);
+      if (!this.tipoErrorUbicacion()) {
+        this.tipoErrorUbicacion.set('generico');
+      }
       return;
     }
 
-    const cercano = this.seguridadService.masCercano(pos.lat, pos.lng);
-    if (cercano) {
-      this.avisoFueraColombia.set(cercano.km > 60);
-      this.seleccionarMunicipio(cercano.municipio);
-    }
+    this.moverMapa(pos, Math.max(this.zoomActual(), 14), true);
+    this.mostrarDetalleDePuntoUsuario(pos, true);
   }
 
   cambiarTab(tab: TabNav) {
@@ -504,6 +759,8 @@ export class App implements OnInit, AfterViewInit {
     const punto = event?.latLng
       ? { lat: event.latLng.lat(), lng: event.latLng.lng() }
       : null;
+    this.prefijoUbicacion.set(false);
+    this.avisoFueraColombia.set(false);
     this.puntoZonaTocado.set(punto);
     this.seleccionarMunicipio(municipio);
   }
@@ -516,6 +773,8 @@ export class App implements OnInit, AfterViewInit {
     const punto = event?.latLng
       ? { lat: event.latLng.lat(), lng: event.latLng.lng() }
       : null;
+    this.prefijoUbicacion.set(false);
+    this.avisoFueraColombia.set(false);
     this.puntoZonaTocado.set(punto);
     this.seleccionarZona({ zona, ciudad });
   }
@@ -539,8 +798,11 @@ export class App implements OnInit, AfterViewInit {
       this.puntoZonaTocado.set(null);
       this.prefijoUbicacion.set(false);
       this.avisoFueraColombia.set(false);
-      this.center.set({ lat: municipio.lat, lng: municipio.lon });
-      this.actualizarZoom(this.tieneDetalleCiudad(municipio.cod) ? 11 : 12);
+      this.moverMapa(
+        { lat: municipio.lat, lng: municipio.lon },
+        this.tieneDetalleCiudad(municipio.cod) ? 11 : 12,
+        false
+      );
       this.textoBusqueda.set('');
     }
   }
@@ -556,8 +818,7 @@ export class App implements OnInit, AfterViewInit {
       this.puntoZonaTocado.set(null);
       this.prefijoUbicacion.set(false);
       this.avisoFueraColombia.set(false);
-      this.center.set(centrarEn);
-      this.actualizarZoom(12);
+      this.moverMapa(centrarEn, 12, false);
       this.textoBusqueda.set('');
     }
   }
@@ -571,8 +832,7 @@ export class App implements OnInit, AfterViewInit {
       .ciudades()
       .find(c => c.dataset.meta.cod_muni === codMuni);
     if (!ciudad) return;
-    this.center.set(ciudad.centro);
-    this.actualizarZoom(12);
+    this.moverMapa(ciudad.centro, 12, false);
     this.cerrarPanel();
   }
 
@@ -602,13 +862,18 @@ export class App implements OnInit, AfterViewInit {
     try {
       let coords = this.ubicacionUsuario();
       if (!coords) {
+        if (!(await this.asegurarPermisoUbicacion())) {
+          this.estadoCompartir.set(this.errorUbicacion() || this.tx().geoError);
+          return;
+        }
         const pos = await Geolocation.getCurrentPosition({
           enableHighAccuracy: true,
           timeout: 10000
         });
-        coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        this.ubicacionUsuario.set(coords);
+        this.aplicarPosicionGPS(pos);
+        coords = this.ubicacionUsuario();
       }
+      if (!coords) return;
 
       const url = `https://maps.google.com/?q=${coords.lat.toFixed(5)},${coords.lng.toFixed(5)}`;
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -624,7 +889,8 @@ export class App implements OnInit, AfterViewInit {
       }
     } catch (error) {
       if ((error as { name?: string })?.name === 'AbortError') return;
-      this.estadoCompartir.set(this.tx().geoError);
+      this.tipoErrorUbicacion.set(this.clasificarErrorGPS(error));
+      this.estadoCompartir.set(this.errorUbicacion() || this.tx().geoError);
     }
   }
 
@@ -728,8 +994,7 @@ export class App implements OnInit, AfterViewInit {
       this.ngZone.run(() => {
         if (status === 'OK' && results?.[0]?.geometry?.location) {
           const loc = results[0].geometry.location;
-          this.center.set({ lat: loc.lat(), lng: loc.lng() });
-          this.actualizarZoom(16);
+          this.moverMapa({ lat: loc.lat(), lng: loc.lng() }, 16, false);
         } else {
           console.warn('No se encontró la dirección:', status);
         }

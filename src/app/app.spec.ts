@@ -175,10 +175,21 @@ const MOCK_BUCARAMANGA: CiudadDataset = {
 };
 
 describe('App', () => {
+  const originalGeoDescriptor = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App]
     }).compileComponents();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalGeoDescriptor) {
+      Object.defineProperty(navigator, 'geolocation', originalGeoDescriptor);
+    } else {
+      Reflect.deleteProperty(navigator, 'geolocation');
+    }
   });
 
   it('should create the app', () => {
@@ -341,5 +352,110 @@ describe('App', () => {
     app.reportarPuntoTocado();
     expect(app.vistaPanel()).toBe('reporte');
     expect(app.coordenadasSeleccionadas()).toEqual({ lat: 7.1155, lng: -73.112 });
+  });
+
+  it('should link map with real-time GPS tracking, pause on drag, and re-center on demand', async () => {
+    const servicio = TestBed.inject(SeguridadColombiaService);
+    servicio.establecerDataset(MOCK_DATASET);
+    servicio.establecerCiudad('bogota', MOCK_BOGOTA);
+
+    const posChapinero = {
+      timestamp: 1000,
+      coords: {
+        latitude: 4.65,
+        longitude: -74.06,
+        accuracy: 22,
+        altitude: null,
+        altitudeAccuracy: null,
+        speed: null,
+        heading: null
+      }
+    } as unknown as GeolocationPosition;
+
+    const posMedellin = {
+      timestamp: 2000,
+      coords: {
+        latitude: 6.24663,
+        longitude: -75.58177,
+        accuracy: 18,
+        altitude: null,
+        altitudeAccuracy: null,
+        speed: null,
+        heading: null
+      }
+    } as unknown as GeolocationPosition;
+
+    const watchHolder: { cb: ((pos: GeolocationPosition) => void) | null } = { cb: null };
+    const clearWatchSpy = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: vi.fn((ok: PositionCallback) => ok(posChapinero)),
+        watchPosition: vi.fn((ok: PositionCallback) => {
+          watchHolder.cb = ok;
+          return 42;
+        }),
+        clearWatch: clearWatchSpy
+      }
+    });
+
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    await app.iniciarSeguimientoUbicacion(false);
+
+    expect(app.ubicacionUsuario()).toEqual({ lat: 4.65, lng: -74.06 });
+    expect(app.center()).toEqual({ lat: 4.65, lng: -74.06 });
+    expect(app.zoom()).toBe(14);
+    expect(app.radioPrecisionUbicacion()).toBe(22);
+    expect(app.siguiendoUbicacion()).toBe(true);
+
+    // Pausar seguimiento al arrastrar manualmente y confirmar que nuevos ticks GPS no mueven la cámara
+    app.onMapDragStart();
+    expect(app.siguiendoUbicacion()).toBe(false);
+
+    watchHolder.cb?.(posMedellin);
+    expect(app.ubicacionUsuario()).toEqual({ lat: 6.24663, lng: -75.58177 });
+    expect(app.center()).toEqual({ lat: 4.65, lng: -74.06 });
+
+    // Re-enlazar al pulsar "¿Dónde estoy?"
+    await app.centrarEnMiUbicacion();
+    expect(app.siguiendoUbicacion()).toBe(true);
+    expect(app.center()).toEqual({ lat: 6.24663, lng: -75.58177 });
+    expect(app.prefijoUbicacion()).toBe(true);
+    expect(app.vistaPanel()).toBe('municipio');
+    expect(app.municipioSeleccionado()?.nombre).toBe('Medellín');
+
+    fixture.destroy();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(clearWatchSpy).toHaveBeenCalledWith(42);
+  });
+
+  it('should show clear feedback when location permission is denied and allow dismissing it', async () => {
+    const watchMock = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: vi.fn((_ok: PositionCallback, err?: PositionErrorCallback) => {
+          err?.({ code: 1, message: 'User denied Geolocation' } as GeolocationPositionError);
+        }),
+        watchPosition: watchMock,
+        clearWatch: vi.fn()
+      }
+    });
+
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    await app.centrarEnMiUbicacion();
+
+    expect(app.siguiendoUbicacion()).toBe(false);
+    expect(app.tipoErrorUbicacion()).toBe('denegado');
+    expect(app.errorUbicacion()).toBe(app.tx().geoDeniedError);
+    expect(app.vistaPanel()).toBeNull();
+    expect(watchMock).not.toHaveBeenCalled();
+
+    app.descartarErrorUbicacion();
+    expect(app.errorUbicacion()).toBe('');
   });
 });

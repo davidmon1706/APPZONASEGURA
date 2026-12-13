@@ -51,6 +51,8 @@ export interface TextosIdioma {
   periodConnector: string;
   source: string;
   youAreIn: string;
+  locating: string;
+  trackingActive: string;
   plusBeta: string;
   zoomHint: (ciudad: string) => string;
   crimes: {
@@ -67,6 +69,8 @@ export interface TextosIdioma {
   shared: string;
   shareCopied: string;
   geoError: string;
+  geoDeniedError: string;
+  geoHttpsError: string;
   checkin: string;
   checkinSub: string;
   phrasesTitle: string;
@@ -104,6 +108,8 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     search: 'Buscar ciudad, localidad, comuna o calle…',
     tabs: { mapa: 'Mapa', sos: 'SOS', guia: 'Guía', plus: 'Plus' },
     locate: '¿Dónde estoy?',
+    locating: 'Ubicando…',
+    trackingActive: 'Ubicación en vivo',
     rojo: 'Riesgo alto',
     amarillo: 'Precaución',
     verde: 'Riesgo menor',
@@ -144,6 +150,8 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     shared: 'Ubicación compartida.',
     shareCopied: 'Enlace copiado. Pégalo en WhatsApp o en un mensaje.',
     geoError: 'No pudimos obtener tu ubicación. Revisa el permiso de ubicación.',
+    geoDeniedError: 'Permiso de ubicación denegado. Actívalo en los ajustes de tu navegador o celular.',
+    geoHttpsError: 'El navegador bloqueó el GPS porque la página no usa HTTPS. Ábrela con HTTPS, localhost o en la app móvil.',
     checkin: 'Avísame si no llego',
     checkinSub: 'Llega con Tranqui Plus: si no confirmas a tiempo, avisamos a tu contacto.',
     phrasesTitle: 'Frases para pedir ayuda',
@@ -196,6 +204,8 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     search: 'Search a city, district or street…',
     tabs: { mapa: 'Map', sos: 'SOS', guia: 'Guide', plus: 'Plus' },
     locate: 'Where am I?',
+    locating: 'Locating…',
+    trackingActive: 'Live location',
     rojo: 'High risk',
     amarillo: 'Caution',
     verde: 'Lower risk',
@@ -236,6 +246,8 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     shared: 'Location shared.',
     shareCopied: 'Link copied. Paste it into WhatsApp or a message.',
     geoError: 'We could not get your location. Check that location permission is enabled.',
+    geoDeniedError: 'Location permission denied. Enable it in your browser or phone settings.',
+    geoHttpsError: 'The browser blocked GPS because this page is not using HTTPS. Open it over HTTPS, localhost, or in the mobile app.',
     checkin: 'Check on me',
     checkinSub: "Coming with Tranqui Plus: if you don't confirm in time, we alert your contact.",
     phrasesTitle: 'Phrases in Spanish',
@@ -295,6 +307,8 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     search: 'Buscar cidade, localidade ou rua…',
     tabs: { mapa: 'Mapa', sos: 'SOS', guia: 'Guia', plus: 'Plus' },
     locate: 'Onde estou?',
+    locating: 'Localizando…',
+    trackingActive: 'Localização ao vivo',
     rojo: 'Risco alto',
     amarillo: 'Atenção',
     verde: 'Risco menor',
@@ -335,6 +349,8 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     shared: 'Localização compartilhada.',
     shareCopied: 'Link copiado. Cole no WhatsApp ou em uma mensagem.',
     geoError: 'Não foi possível obter sua localização. Verifique a permissão de localização.',
+    geoDeniedError: 'Permissão de localização negada. Ative-a nas configurações do navegador ou celular.',
+    geoHttpsError: 'O navegador bloqueou o GPS porque esta página não usa HTTPS. Abra por HTTPS, localhost ou no app móvel.',
     checkin: 'Me avise se eu não chegar',
     checkinSub: 'Em breve no Tranqui Plus: se você não confirmar a tempo, avisamos seu contato.',
     phrasesTitle: 'Frases em espanhol',
@@ -394,6 +410,8 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     search: 'Rechercher une ville, un quartier ou une rue…',
     tabs: { mapa: 'Carte', sos: 'SOS', guia: 'Guide', plus: 'Plus' },
     locate: 'Où suis-je ?',
+    locating: 'Localisation…',
+    trackingActive: 'Position en direct',
     rojo: 'Risque élevé',
     amarillo: 'Prudence',
     verde: 'Risque faible',
@@ -434,6 +452,8 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     shared: 'Position partagée.',
     shareCopied: 'Lien copié. Collez-le dans WhatsApp ou un message.',
     geoError: "Impossible d'obtenir votre position. Vérifiez l'autorisation de localisation.",
+    geoDeniedError: "Autorisation de localisation refusée. Activez-la dans les réglages du navigateur ou du téléphone.",
+    geoHttpsError: "Le navigateur a bloqué le GPS car cette page n'utilise pas HTTPS. Ouvrez-la en HTTPS, localhost ou dans l'app mobile.",
     checkin: "Prévenez si je n'arrive pas",
     checkinSub: 'Bientôt avec Tranqui Plus : sans confirmation à temps, nous prévenons votre contact.',
     phrasesTitle: 'Phrases en espagnol',
