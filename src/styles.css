@@ -14,3 +14,229 @@ body {
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   box-shadow: 0 8px 24px rgba(11, 37, 48, 0.2);
 }
+
+/* --- Cuenta de usuario (barra superior + modal Auth) --- */
+.btn-cuenta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #254f5e;
+  background: #173a47;
+  color: #ffffff;
+  font: 600 14px Inter, sans-serif;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-cuenta.conectado {
+  padding: 4px 12px 4px 6px;
+  border-color: #12b5ae;
+}
+
+.avatar-cuenta,
+.inicial-cuenta {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.avatar-cuenta {
+  object-fit: cover;
+}
+
+.inicial-cuenta,
+.inicial-perfil {
+  display: grid;
+  place-items: center;
+  background: #12b5ae;
+  color: #0b2530;
+  font: 700 14px Outfit, sans-serif;
+}
+
+.dlg-card.dlg-cuenta {
+  max-width: 420px;
+}
+
+.auth-sub {
+  margin: 0 0 12px;
+  color: #56707a;
+  font-size: 14px;
+}
+
+.btn-google {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid #dde9ea;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0b2530;
+  font: 600 15px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.btn-google:hover {
+  background: #f4f9f9;
+}
+
+.auth-separador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  color: #56707a;
+  font-size: 13px;
+}
+
+.auth-separador::before,
+.auth-separador::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #dde9ea;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef4f4;
+  margin-bottom: 12px;
+}
+
+.auth-tabs button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #56707a;
+  font: 600 14px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.auth-tabs button.activo {
+  background: #ffffff;
+  color: #0b2530;
+  box-shadow: 0 2px 6px rgba(11, 37, 48, 0.08);
+}
+
+.auth-form {
+  display: grid;
+  gap: 10px;
+}
+
+.auth-campo {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0b2530;
+}
+
+.auth-campo input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #dde9ea;
+  border-radius: 10px;
+  font: 14px Inter, sans-serif;
+  color: #0b2530;
+}
+
+.auth-campo input:focus {
+  outline: 2px solid #12b5ae;
+  border-color: transparent;
+}
+
+.auth-error {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #fde3df;
+  color: #8f1d10;
+  font-size: 13px;
+}
+
+.auth-error-detalle {
+  display: block;
+  margin: 0.35rem 0 0;
+  color: #6f1c14;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.auth-ok {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #dcf3e6;
+  color: #0f5a35;
+  font-size: 13px;
+}
+
+.auth-link {
+  margin-top: 8px;
+}
+
+.perfil-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #dde9ea;
+  border-radius: 14px;
+}
+
+.avatar-perfil,
+.inicial-perfil {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  font-size: 20px;
+}
+
+.avatar-perfil {
+  object-fit: cover;
+}
+
+.perfil-datos {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.perfil-datos b,
+.perfil-datos small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.perfil-datos small {
+  color: #56707a;
+}
+
+.btn-salir {
+  background: #e0412f;
+}
+
+@media (max-width: 640px) {
+  .btn-cuenta,
+  .btn-cuenta.conectado {
+    min-width: 40px;
+    padding: 4px;
+    justify-content: center;
+  }
+
+  .cuenta-etiqueta {
+    display: none;
+  }
+}

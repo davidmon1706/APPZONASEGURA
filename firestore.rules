@@ -1,0 +1,35 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /reportes/{reporteId} {
+      // Los reportes publicados son visibles para que el mapa sea colaborativo.
+      allow read: if true;
+
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll([
+          'lat', 'lng', 'tipo', 'comentario', 'creadoEn', 'autorUid'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'lat', 'lng', 'tipo', 'comentario', 'creadoEn', 'autorUid'
+        ])
+        && request.resource.data.autorUid == request.auth.uid
+        && request.resource.data.creadoEn == request.time
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= -90
+        && request.resource.data.lat <= 90
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= -180
+        && request.resource.data.lng <= 180
+        && request.resource.data.tipo in ['segura', 'insegura']
+        && request.resource.data.comentario is string
+        && request.resource.data.comentario.size() > 0
+        && request.resource.data.comentario.size() <= 500;
+
+      // La autoría queda inmutable; cada persona puede borrar sus propios reportes.
+      allow update: if false;
+      allow delete: if request.auth != null
+        && resource.data.autorUid == request.auth.uid;
+    }
+  }
+}
