@@ -78,13 +78,26 @@ const ZOOM_CIUDAD = 10;
 
 function idiomaInicial(): IdiomaCodigo {
   try {
-    const guardado = localStorage.getItem('idioma') as IdiomaCodigo | null;
-    if (guardado && TEXTOS_TRANQUI[guardado]) return guardado;
+    const guardado = localStorage.getItem('idioma');
+    const idiomaGuardado = IDIOMAS.find(item => item.code === guardado);
+    if (idiomaGuardado) return idiomaGuardado.code;
   } catch {
     // Sin acceso a localStorage
   }
-  const nav = (typeof navigator !== 'undefined' ? navigator.language : 'es').slice(0, 2) as IdiomaCodigo;
-  return TEXTOS_TRANQUI[nav] ? nav : 'es';
+
+  if (typeof navigator === 'undefined') return 'es';
+
+  const preferencias = navigator.languages?.length
+    ? navigator.languages
+    : [navigator.language];
+
+  for (const preferencia of preferencias) {
+    const codigo = preferencia.split(/[-_]/, 1)[0]?.toLowerCase();
+    const idiomaDisponible = IDIOMAS.find(item => item.code === codigo);
+    if (idiomaDisponible) return idiomaDisponible.code;
+  }
+
+  return 'es';
 }
 
 @Component({
