@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">app-zona-segura</string>
-    <string name="title_activity_main">app-zona-segura</string>
-    <string name="package_name">com.zonaSegura.app</string>
-    <string name="custom_url_scheme">com.zonaSegura.app</string>
+    <string name="app_name">Tranqui</string>
+    <string name="title_activity_main">Tranqui</string>
+    <string name="package_name">com.tranqui.app</string>
+    <string name="custom_url_scheme">com.tranqui.app</string>
 </resources>

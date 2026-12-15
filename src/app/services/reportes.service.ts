@@ -3,6 +3,8 @@ import { getApps, initializeApp } from 'firebase/app';
 import {
   addDoc,
   collection,
+  deleteDoc,
+  getDocs,
   getFirestore,
   limit,
   onSnapshot,
@@ -133,6 +135,20 @@ export class ReportesService implements OnDestroy {
     } catch {
       this.estado.set('error');
       return 'error';
+    }
+  }
+
+  /** Borra todos los reportes publicados por una persona (las reglas solo permiten borrar los propios). */
+  async borrarReportesDe(autorUid: string): Promise<boolean> {
+    if (!this.db || !autorUid.trim()) return true;
+    try {
+      const propios = await getDocs(
+        query(collection(this.db, COLECCION_REPORTES), where('autorUid', '==', autorUid))
+      );
+      await Promise.all(propios.docs.map(documento => deleteDoc(documento.ref)));
+      return true;
+    } catch {
+      return false;
     }
   }
 

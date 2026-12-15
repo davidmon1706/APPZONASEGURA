@@ -1,4 +1,4 @@
-package com.zonaSegura.app;
+package com.tranqui.app;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -2,19 +2,25 @@ import {
   AfterViewInit,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   NgZone,
   OnDestroy,
   OnInit,
   signal,
+  untracked,
   ViewChild
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GoogleMap, MapCircle, MapInfoWindow, MapMarker, MapPolygon } from '@angular/google-maps';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { Geolocation, type Position } from '@capacitor/geolocation';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { Network } from '@capacitor/network';
+import { Share } from '@capacitor/share';
+import { POLITICA_PRIVACIDAD_URL, TEXTOS_APP } from './data/tranqui-i18n-app';
 import {
   FRASES_ES,
   IDIOMAS,
@@ -76,6 +82,33 @@ interface ZonaMapaItem {
 const MAX_MUNICIPIOS_VISIBLES = 220;
 const ZOOM_CIUDAD = 10;
 
+// Datos guardados solo en este teléfono. Todas las claves empiezan por "tranqui." para poder borrarlas juntas.
+const CLAVE_UBICACION = 'tranqui.ubicacion'; // 'si' | 'no': respuesta a la explicación previa del permiso
+const CLAVE_ALERTAS = 'tranqui.alertasRojas';
+
+interface LugarUsuario {
+  clave: string;
+  nombre: string;
+  nivel: NivelLocalidad;
+}
+
+function leerPreferencia(clave: string): string | null {
+  try {
+    return localStorage.getItem(clave);
+  } catch {
+    return null;
+  }
+}
+
+function guardarPreferencia(clave: string, valor: string | null) {
+  try {
+    if (valor === null) localStorage.removeItem(clave);
+    else localStorage.setItem(clave, valor);
+  } catch {
+    // Sin acceso a localStorage
+  }
+}
+
 function idiomaInicial(): IdiomaCodigo {
   try {
     const guardado = localStorage.getItem('idioma');
@@ -134,6 +167,27 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   readonly idiomas = IDIOMAS;
   readonly idioma = signal<IdiomaCodigo>(idiomaInicial());
   readonly tx = computed(() => TEXTOS_TRANQUI[this.idioma()]);
+  readonly txa = computed(() => TEXTOS_APP[this.idioma()]);
+  readonly politicaPrivacidadUrl = POLITICA_PRIVACIDAD_URL;
+
+  // Funciones de app nativa: sin conexión, permiso explicado, avisos de zona roja y privacidad
+  enLinea = signal(typeof navigator === 'undefined' || navigator.onLine !== false);
+  mostrarIntroUbicacion = signal(false);
+  alertasZonaRoja = signal(leerPreferencia(CLAVE_ALERTAS) === '1');
+  avisoAlertas = signal<string | null>(null);
+  dlgPrivacidadAbierto = signal(false);
+  confirmandoBorrado = signal(false);
+  mensajeBorrado = signal<string | null>(null);
+  private escuchaRed: PluginListenerHandle | null = null;
+  // Complementos nativos como propiedades para poder simularlos en las pruebas.
+  notificaciones: Pick<
+    typeof LocalNotifications,
+    'checkPermissions' | 'requestPermissions' | 'schedule' | 'removeAllDeliveredNotifications'
+  > = LocalNotifications;
+  red: Pick<typeof Network, 'getStatus' | 'addListener'> = Network;
+  private ultimaZonaAvisada: string | null = null;
+  private siguienteIdAviso = 1;
+
   readonly nombreCuentaCorto = computed(() => {
     const u = this.authService.usuario();
     if (!u) return this.tx().auth.accountBtn;
@@ -408,6 +462,36 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     return this.seguridadService.buscarZonaEnPunto(pos.lat, pos.lng);
   });
 
+  /** Zona o municipio donde está el GPS del usuario (no el centro del mapa). */
+  readonly lugarEnUbicacion = computed<LugarUsuario | null>(() => {
+    const pos = this.ubicacionUsuario();
+    if (!pos) return null;
+    const zona = this.seguridadService.buscarZonaEnPunto(pos.lat, pos.lng);
+    if (zona) {
+      return {
+        clave: `zona-${zona.ciudad.id}-${zona.zona.properties.cod}`,
+        nombre: `${zona.zona.properties.nombre}, ${zona.ciudad.dataset.meta.corto}`,
+        nivel: zona.zona.properties.nivel
+      };
+    }
+    const cercano = this.seguridadService.masCercano(pos.lat, pos.lng);
+    if (!cercano || cercano.km > 60) return null;
+    return {
+      clave: `mun-${cercano.municipio.cod}`,
+      nombre: cercano.municipio.nombre,
+      nivel: cercano.municipio.nivel
+    };
+  });
+
+  constructor() {
+    // Avisa una vez cada vez que el usuario entra a una zona roja distinta, solo con la app abierta.
+    effect(() => {
+      const lugar = this.lugarEnUbicacion();
+      const activo = this.alertasZonaRoja();
+      untracked(() => this.revisarAvisoZonaRoja(lugar, activo));
+    });
+  }
+
   readonly municipioActual = computed(() => {
     const pos = this.ubicacionUsuario() ?? this.center();
     return this.seguridadService.masCercano(pos.lat, pos.lng);
@@ -449,7 +533,8 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   });
 
   async ngOnInit() {
-    await Promise.all([this.iniciarSeguimientoUbicacion(false), this.seguridadService.cargarDatos()]);
+    void this.escucharConexion();
+    await Promise.all([this.iniciarUbicacionSegunPermiso(), this.seguridadService.cargarDatos()]);
   }
 
   ngAfterViewInit() {
@@ -458,6 +543,186 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy() {
     void this.detenerSeguimientoUbicacion();
+    void this.escuchaRed?.remove();
+  }
+
+  // ---------- Sin conexión ----------
+
+  private async escucharConexion() {
+    try {
+      const estado = await this.red.getStatus();
+      this.enLinea.set(estado.connected);
+      this.escuchaRed = await this.red.addListener('networkStatusChange', cambio =>
+        this.ngZone.run(() => this.enLinea.set(cambio.connected))
+      );
+    } catch {
+      // Sin plugin de red: se queda con navigator.onLine
+    }
+  }
+
+  reintentarMapa() {
+    if (typeof window !== 'undefined') window.location.reload();
+  }
+
+  abrirDetalleLugarActual() {
+    const pos = this.ubicacionUsuario();
+    if (pos) this.mostrarDetalleDePuntoUsuario(pos, true);
+  }
+
+  // ---------- Permiso de ubicación explicado antes de pedirlo ----------
+
+  private async iniciarUbicacionSegunPermiso() {
+    const respuesta = leerPreferencia(CLAVE_UBICACION);
+    if (respuesta === 'no') return;
+    if (respuesta === 'si' || (await this.permisoUbicacionYaConcedido())) {
+      await this.iniciarSeguimientoUbicacion(false);
+      return;
+    }
+    this.mostrarIntroUbicacion.set(true);
+  }
+
+  private async permisoUbicacionYaConcedido(): Promise<boolean> {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const permisos = await Geolocation.checkPermissions();
+        return permisos.location === 'granted' || permisos.coarseLocation === 'granted';
+      }
+      if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+        const estado = await navigator.permissions.query({ name: 'geolocation' });
+        return estado.state === 'granted';
+      }
+    } catch {
+      // Si no se puede consultar, se muestra la explicación
+    }
+    return false;
+  }
+
+  async permitirUbicacion() {
+    guardarPreferencia(CLAVE_UBICACION, 'si');
+    this.mostrarIntroUbicacion.set(false);
+    await this.iniciarSeguimientoUbicacion(true);
+  }
+
+  rechazarUbicacion() {
+    guardarPreferencia(CLAVE_UBICACION, 'no');
+    this.mostrarIntroUbicacion.set(false);
+  }
+
+  // ---------- Avisos al entrar a una zona roja ----------
+
+  async alternarAlertas() {
+    this.avisoAlertas.set(null);
+    if (this.alertasZonaRoja()) {
+      this.alertasZonaRoja.set(false);
+      guardarPreferencia(CLAVE_ALERTAS, null);
+      return;
+    }
+
+    try {
+      let permiso = await this.notificaciones.checkPermissions();
+      if (permiso.display !== 'granted') {
+        permiso = await this.notificaciones.requestPermissions();
+      }
+      if (permiso.display !== 'granted') {
+        this.avisoAlertas.set(this.txa().alertsDenied);
+        return;
+      }
+    } catch {
+      this.avisoAlertas.set(this.txa().alertsUnsupported);
+      return;
+    }
+
+    this.ultimaZonaAvisada = null;
+    this.alertasZonaRoja.set(true);
+    guardarPreferencia(CLAVE_ALERTAS, '1');
+    if (!this.ubicacionUsuario()) {
+      await this.permitirUbicacion();
+    }
+  }
+
+  private revisarAvisoZonaRoja(lugar: LugarUsuario | null, activo: boolean) {
+    if (!activo || !lugar) return;
+    if (lugar.nivel !== 'rojo') {
+      this.ultimaZonaAvisada = null;
+      return;
+    }
+    if (this.ultimaZonaAvisada === lugar.clave) return;
+    this.ultimaZonaAvisada = lugar.clave;
+    void this.enviarAvisoZonaRoja(lugar.nombre);
+  }
+
+  private async enviarAvisoZonaRoja(nombre: string) {
+    try {
+      await this.notificaciones.schedule({
+        notifications: [
+          {
+            id: this.siguienteIdAviso++,
+            title: this.txa().notifTitle,
+            body: this.txa().notifBody(nombre)
+          }
+        ]
+      });
+    } catch (error) {
+      console.warn('No se pudo mostrar el aviso de zona roja:', error);
+    }
+  }
+
+  // ---------- Privacidad y borrado de datos ----------
+
+  abrirPrivacidad() {
+    this.confirmandoBorrado.set(false);
+    this.mensajeBorrado.set(null);
+    this.dlgPrivacidadAbierto.set(true);
+  }
+
+  async borrarMisDatos() {
+    // Con sesión abierta: primero los reportes publicados (necesitan la sesión) y luego la cuenta.
+    const usuario = this.authService.usuario();
+    if (usuario) {
+      const reportesBorrados = await this.reportesService.borrarReportesDe(usuario.uid);
+      const resultado = reportesBorrados ? await this.authService.eliminarCuenta() : 'error';
+      if (resultado !== 'borrada') {
+        this.confirmandoBorrado.set(false);
+        this.mensajeBorrado.set(
+          resultado === 'requiere-login-reciente'
+            ? this.txa().deleteNeedsRecentLogin
+            : this.txa().deleteAccountError
+        );
+        return;
+      }
+    }
+
+    try {
+      for (const clave of Object.keys(localStorage)) {
+        if (clave.startsWith('tranqui.') || clave === 'idioma') localStorage.removeItem(clave);
+      }
+    } catch {
+      // Sin acceso a localStorage
+    }
+
+    this.reporteActivo.set(null);
+    this.coordenadasSeleccionadas.set(null);
+    this.comentarioTexto.set('');
+    this.alertasZonaRoja.set(false);
+    this.avisoAlertas.set(null);
+    this.ultimaZonaAvisada = null;
+    this.estadoCompartir.set(null);
+
+    await this.detenerSeguimientoUbicacion();
+    this.ubicacionUsuario.set(null);
+    this.precisionUbicacion.set(null);
+    this.siguiendoUbicacion.set(false);
+    this.gpsYaCentrado = false;
+    this.idioma.set(idiomaInicial());
+
+    try {
+      await this.notificaciones.removeAllDeliveredNotifications();
+    } catch {
+      // En la web no hay avisos guardados
+    }
+
+    this.confirmandoBorrado.set(false);
+    this.mensajeBorrado.set(usuario ? this.txa().deleteAccountDone : this.txa().deleteDone);
   }
 
   cambiarIdioma(nuevo: IdiomaCodigo) {
@@ -827,6 +1092,8 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async centrarEnMiUbicacion() {
+    guardarPreferencia(CLAVE_UBICACION, 'si');
+    this.mostrarIntroUbicacion.set(false);
     this.avisoFueraColombia.set(false);
     this.tipoErrorUbicacion.set(null);
     this.siguiendoUbicacion.set(true);
@@ -1001,7 +1268,11 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       if (!coords) return;
 
       const url = `https://maps.google.com/?q=${coords.lat.toFixed(5)},${coords.lng.toFixed(5)}`;
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      if (Capacitor.isNativePlatform()) {
+        // Hoja de compartir del sistema (WhatsApp, SMS, correo...)
+        await Share.share({ title: 'Tranqui', text: this.tx().share, url, dialogTitle: this.tx().share });
+        this.estadoCompartir.set(this.tx().shared);
+      } else if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         await navigator.share({
           title: 'Tranqui · Zona Segura',
           text: this.tx().share,
@@ -1014,6 +1285,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       }
     } catch (error) {
       if ((error as { name?: string })?.name === 'AbortError') return;
+      if (/cancel/i.test(String((error as { message?: string })?.message ?? ''))) return;
       this.tipoErrorUbicacion.set(this.clasificarErrorGPS(error));
       this.estadoCompartir.set(this.errorUbicacion() || this.tx().geoError);
     }

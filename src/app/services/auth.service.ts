@@ -3,6 +3,7 @@ import { getApps, initializeApp } from 'firebase/app';
 import {
   type Auth,
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
@@ -55,6 +56,8 @@ export interface AuthDriver {
   iniciarConCorreo(correo: string, clave: string): Promise<void>;
   recuperarClave(correo: string): Promise<void>;
   cerrarSesion(): Promise<void>;
+  /** Borra la cuenta de la persona que tiene la sesión abierta. Lo exigen Google Play y App Store. */
+  eliminarCuenta?(): Promise<void>;
 }
 
 export const FIREBASE_CONFIG_TOKEN = new InjectionToken<FirebaseConfig>('FIREBASE_CONFIG_TOKEN', {
@@ -143,6 +146,11 @@ class FirebaseAuthDriver implements AuthDriver {
 
   async cerrarSesion(): Promise<void> {
     await signOut(this.obtenerAuth());
+  }
+
+  async eliminarCuenta(): Promise<void> {
+    const usuario = this.obtenerAuth().currentUser;
+    if (usuario) await deleteUser(usuario);
   }
 }
 
@@ -308,6 +316,28 @@ export class AuthService implements OnDestroy {
       await this.driver.recuperarClave(correoLimpio);
       this.avisoRecuperacion.set(true);
     });
+  }
+
+  /**
+   * Borra la cuenta en Firebase. Si la sesión es antigua, Firebase pide volver a iniciarla
+   * antes de borrar: en ese caso devuelve 'requiere-login-reciente'.
+   */
+  async eliminarCuenta(): Promise<'borrada' | 'requiere-login-reciente' | 'error'> {
+    this.limpiarMensajes();
+    if (!this.configurada() || !this.driver.eliminarCuenta) return 'error';
+    this.cargando.set(true);
+    try {
+      await this.driver.eliminarCuenta();
+      this.usuario.set(null);
+      return 'borrada';
+    } catch (error) {
+      registrarDiagnosticoFirebase(error);
+      return obtenerCodigoErrorFirebase(error) === 'auth/requires-recent-login'
+        ? 'requiere-login-reciente'
+        : 'error';
+    } finally {
+      this.cargando.set(false);
+    }
   }
 
   cerrarSesion(): Promise<boolean> {

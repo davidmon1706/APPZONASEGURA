@@ -1,0 +1,3 @@
+/* Textos del sistema de iOS para Tranqui (fr). */
+"CFBundleDisplayName" = "Tranqui";
+"NSLocationWhenInUseUsageDescription" = "Tranqui utilise votre position lorsque l'app est ouverte pour afficher le niveau de risque de la zone où vous êtes et vous alerter si vous entrez dans une zone rouge. Tranqui ne conserve pas votre position et ne l'envoie pas à ses serveurs.";
