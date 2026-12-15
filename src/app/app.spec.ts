@@ -1,11 +1,55 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { App } from './app';
 import { AUTH_DRIVER, type AuthDriver, type UsuarioAuth } from './services/auth.service';
+import {
+  ReportesService,
+  type NuevoReporteCalle,
+  type ReporteCalle,
+  type ResultadoGuardarReporte
+} from './services/reportes.service';
 import {
   CiudadDataset,
   MunicipiosDataset,
   SeguridadColombiaService
 } from './services/seguridad-colombia.service';
+
+function crearReportesSimulados() {
+  const reportes = signal<ReporteCalle[]>([]);
+  const guardar = vi.fn(async (nuevo: NuevoReporteCalle): Promise<ResultadoGuardarReporte> => {
+    reportes.update(lista => [
+      ...lista,
+      {
+        id: `reporte-${lista.length + 1}`,
+        lat: nuevo.lat,
+        lng: nuevo.lng,
+        tipo: nuevo.tipo,
+        comentario: nuevo.comentario,
+        creadoEn: new Date(),
+        autorUid: 'usuario-prueba'
+      }
+    ]);
+    return 'guardado';
+  });
+
+  return { reportes, guardar, observarPorUsuario: () => () => undefined };
+}
+
+function crearDriverSinConfiguracion(): AuthDriver {
+  return {
+    estaConfigurado: () => false,
+    suscribirEstado: cb => {
+      cb(null);
+      return () => undefined;
+    },
+    procesarRedireccion: async () => undefined,
+    iniciarConGoogle: async () => undefined,
+    registrarConCorreo: async () => null,
+    iniciarConCorreo: async () => undefined,
+    recuperarClave: async () => undefined,
+    cerrarSesion: async () => undefined
+  };
+}
 
 const MOCK_DATASET: MunicipiosDataset = {
   meta: {
@@ -180,7 +224,11 @@ describe('App', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [App]
+      imports: [App],
+      providers: [
+        { provide: AUTH_DRIVER, useValue: crearDriverSinConfiguracion() },
+        { provide: ReportesService, useValue: crearReportesSimulados() }
+      ]
     }).compileComponents();
   });
 
@@ -207,7 +255,7 @@ describe('App', () => {
     expect(compiled.querySelectorAll('.tabbar button').length).toBe(4);
   });
 
-  it('should save a street report and close panel when coordinates and comment are provided', () => {
+  it('should save a street report and close panel when coordinates and comment are provided', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
 
@@ -216,7 +264,7 @@ describe('App', () => {
     app.comentarioTexto.set('Calle bien iluminada');
     app.vistaPanel.set('reporte');
 
-    app.guardarReporte();
+    await app.guardarReporte();
 
     expect(app.reportes().length).toBe(1);
     expect(app.reportes()[0].tipo).toBe('segura');
@@ -225,7 +273,7 @@ describe('App', () => {
     expect(app.coordenadasSeleccionadas()).toBeNull();
   });
 
-  it('should adjust zoom within bounds and toggle street reports layer', () => {
+  it('should adjust zoom within bounds and toggle street reports layer', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
 
@@ -237,7 +285,7 @@ describe('App', () => {
 
     app.coordenadasSeleccionadas.set({ lat: 5.82296, lng: -73.03063 });
     app.comentarioTexto.set('Zona tranquila');
-    app.guardarReporte();
+    await app.guardarReporte();
     expect(app.reportesFiltrados().length).toBe(1);
 
     app.toggleReportesCalle();
@@ -560,7 +608,10 @@ describe('App Auth with configured Firebase driver', () => {
     const mock = crearDriverSimulado();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [{ provide: AUTH_DRIVER, useValue: mock.driver }]
+      providers: [
+        { provide: AUTH_DRIVER, useValue: mock.driver },
+        { provide: ReportesService, useValue: crearReportesSimulados() }
+      ]
     }).compileComponents();
 
     const fixture = TestBed.createComponent(App);
@@ -591,7 +642,10 @@ describe('App Auth with configured Firebase driver', () => {
 
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [{ provide: AUTH_DRIVER, useValue: mock.driver }]
+      providers: [
+        { provide: AUTH_DRIVER, useValue: mock.driver },
+        { provide: ReportesService, useValue: crearReportesSimulados() }
+      ]
     }).compileComponents();
 
     const fixture = TestBed.createComponent(App);
@@ -622,7 +676,10 @@ describe('App Auth with configured Firebase driver', () => {
 
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [{ provide: AUTH_DRIVER, useValue: mock.driver }]
+      providers: [
+        { provide: AUTH_DRIVER, useValue: mock.driver },
+        { provide: ReportesService, useValue: crearReportesSimulados() }
+      ]
     }).compileComponents();
 
     const fixture = TestBed.createComponent(App);
