@@ -1,3 +1,13 @@
+# Tranqui · Zona Segura
+
+App de seguridad para Colombia (web, Android e iOS) hecha con Angular, Ionic y Capacitor.
+
+- **Publicar en Google Play y App Store:** lee [tiendas/README.md](tiendas/README.md). Ahí está lo que ya está listo y lo que falta.
+- **Política de privacidad:** [public/privacidad/index.html](public/privacidad/index.html).
+- **Actualizar la app nativa después de cambiar el código:** `npm run build` y luego `npx cap sync`.
+
+---
+
 # AppZonaSegura
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.

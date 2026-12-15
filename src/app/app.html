@@ -140,9 +140,30 @@
         </map-info-window>
       </google-map>
     } @else {
+      <!-- Sin Google Maps (sin señal): el SOS, la guía y la zona por GPS siguen funcionando -->
       <div class="mapa-fallback">
-        <p>No se pudo cargar Google Maps. Verifica tu conexión a internet e intenta de nuevo.</p>
+        <div class="fallback-tarjeta">
+          <h2>{{ txa().mapOfflineTitle }}</h2>
+          <p>{{ txa().mapOfflineBody }}</p>
+
+          @if (lugarEnUbicacion(); as lugar) {
+            <button type="button" class="lugar-offline" (click)="abrirDetalleLugarActual()">
+              <svg class="forma"><use [attr.href]="'#f-' + lugar.nivel" /></svg>
+              <span>
+                <small>{{ txa().yourZoneNow }}</small>
+                <b>{{ lugar.nombre }}</b>
+                {{ etiquetaNivel(lugar.nivel) }} · {{ txa().seeDetail }}
+              </span>
+            </button>
+          }
+
+          <button type="button" class="btn" (click)="reintentarMapa()">{{ txa().retry }}</button>
+        </div>
       </div>
+    }
+
+    @if (!enLinea()) {
+      <div class="aviso-offline" role="status">{{ txa().offlineBanner }}</div>
     }
 
     <!-- Chip morado superior (Plus · gratis en beta / Acércate a Bogotá o Bucaramanga) -->
@@ -230,6 +251,9 @@
 
       <button type="button" class="enlace" (click)="dlgInfoAbierto.set(true)">
         {{ tx().about }}
+      </button>
+      <button type="button" class="enlace" (click)="abrirPrivacidad()">
+        {{ txa().privacyLink }}
       </button>
     </section>
 
@@ -411,6 +435,21 @@
               </span>
             </button>
 
+            <button
+              type="button"
+              class="accion"
+              role="switch"
+              [attr.aria-checked]="alertasZonaRoja()"
+              (click)="alternarAlertas()">
+              <span class="ico" style="background: var(--rojo)">🔔</span>
+              <span>
+                <b>{{ txa().alertsTitle }}</b>
+                <small>
+                  {{ avisoAlertas() || (alertasZonaRoja() ? txa().alertsOn : txa().alertsOff) + ' · ' + txa().alertsSub }}
+                </small>
+              </span>
+            </button>
+
             <div class="accion desactivada">
               <span class="ico" style="background: var(--orq)">★</span>
               <span>
@@ -585,6 +624,77 @@
         </ol>
         <p class="aviso">{{ tx().calcImportant }}</p>
         <button type="button" class="btn" (click)="dlgInfoAbierto.set(false)">{{ tx().close }}</button>
+      </div>
+    </div>
+  }
+
+  <!-- Explicación antes de pedir el permiso de ubicación del sistema -->
+  @if (mostrarIntroUbicacion()) {
+    <div class="dlg-backdrop">
+      <div class="dlg-card" role="dialog" aria-modal="true" aria-labelledby="titulo-ubicacion">
+        <h3 id="titulo-ubicacion">{{ txa().locIntroTitle }}</h3>
+        <p>{{ txa().locIntroBody }}</p>
+        <ul class="check">
+          @for (punto of txa().locIntroPoints; track punto) {
+            <li>{{ punto }}</li>
+          }
+        </ul>
+        <div class="botones-dlg">
+          <button type="button" class="btn" (click)="permitirUbicacion()">{{ txa().locIntroAllow }}</button>
+          <button type="button" class="btn btn-secundario" (click)="rechazarUbicacion()">{{ txa().locIntroLater }}</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Privacidad y borrado de datos -->
+  @if (dlgPrivacidadAbierto()) {
+    <div class="dlg-backdrop" (click)="dlgPrivacidadAbierto.set(false)">
+      <div
+        class="dlg-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-privacidad"
+        (click)="$event.stopPropagation()">
+        <h3 id="titulo-privacidad">{{ txa().privacyTitle }}</h3>
+        <ul class="check">
+          @for (punto of txa().privacyPoints; track punto) {
+            <li>{{ punto }}</li>
+          }
+        </ul>
+        <p>
+          <a class="enlace" [href]="politicaPrivacidadUrl" target="_blank" rel="noopener">
+            {{ txa().privacyPolicy }} ↗
+          </a>
+        </p>
+
+        <div class="zona-borrar">
+          <b>{{ txa().deleteData }}</b>
+          <small>{{ txa().deleteDataSub }}</small>
+          <small>{{ txa().noAccountsYet }}</small>
+
+          @if (mensajeBorrado()) {
+            <div class="aviso" role="status">{{ mensajeBorrado() }}</div>
+          } @else if (confirmandoBorrado()) {
+            <div class="aviso" role="alert">{{ txa().deleteConfirm }}</div>
+            <div class="botones-dlg">
+              <button type="button" class="btn btn-peligro" (click)="borrarMisDatos()">
+                {{ txa().deleteConfirmYes }}
+              </button>
+              <button type="button" class="btn btn-secundario" (click)="confirmandoBorrado.set(false)">
+                {{ txa().cancel }}
+              </button>
+            </div>
+          } @else {
+            <button type="button" class="btn btn-peligro" (click)="confirmandoBorrado.set(true)">
+              {{ txa().deleteData }}
+            </button>
+          }
+        </div>
+
+        <button type="button" class="btn btn-secundario" (click)="dlgPrivacidadAbierto.set(false)">
+          {{ tx().close }}
+        </button>
       </div>
     </div>
   }
