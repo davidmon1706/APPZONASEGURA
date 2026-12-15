@@ -194,18 +194,26 @@ function obtenerPoligonos(geom: GeoJsonGeometry): number[][][][] {
  */
 export function dentroDePoligono(lon: number, lat: number, geom: GeoJsonGeometry): boolean {
   return obtenerPoligonos(geom).some(poly => {
-    const anillo = poly[0];
-    if (!anillo || anillo.length === 0) return false;
-    let dentro = false;
-    for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
-      const [xi, yi] = anillo[i];
-      const [xj, yj] = anillo[j];
-      if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
-        dentro = !dentro;
-      }
-    }
-    return dentro;
+    const anilloExterior = poly[0];
+    if (!anilloExterior || !puntoDentroDeAnillo(lon, lat, anilloExterior)) return false;
+
+    // En GeoJSON, los anillos siguientes al exterior representan huecos.
+    return !poly.slice(1).some(anillo => puntoDentroDeAnillo(lon, lat, anillo));
   });
+}
+
+function puntoDentroDeAnillo(lon: number, lat: number, anillo: number[][]): boolean {
+  if (anillo.length < 3) return false;
+
+  let dentro = false;
+  for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+    const [xi, yi] = anillo[i];
+    const [xj, yj] = anillo[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      dentro = !dentro;
+    }
+  }
+  return dentro;
 }
 
 export function anillosGoogleMaps(geom: GeoJsonGeometry): google.maps.LatLngLiteral[][] {

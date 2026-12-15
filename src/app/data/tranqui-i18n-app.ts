@@ -31,10 +31,16 @@ export interface TextosApp {
   privacyTitle: string;
   privacyPoints: string[];
   privacyPolicy: string;
-  noAccountsYet: string;
+  signInToDelete: string;
   deleteData: string;
   deleteDataSub: string;
   deleteConfirm: string;
+  deleteAccount: string;
+  deleteAccountSub: string;
+  deleteAccountConfirm: string;
+  deleteAccountDone: string;
+  deleteNeedsRecentLogin: string;
+  deleteAccountError: string;
   deleteConfirmYes: string;
   cancel: string;
   deleteDone: string;
@@ -71,17 +77,23 @@ export const TEXTOS_APP: Record<IdiomaCodigo, TextosApp> = {
     privacyTitle: 'Privacidad y tus datos',
     privacyPoints: [
       'Tu ubicación se usa en el teléfono para mostrar tu zona. Tranqui no la guarda ni la envía a sus servidores.',
-      'Tus reportes de calle, tu idioma y tus avisos se guardan solo en este teléfono.',
-      'El mapa y la búsqueda de direcciones son de Google Maps, que recibe esas consultas.',
+      'La cuenta es opcional. Si inicias sesión, Tranqui guarda tu nombre, tu correo y, si entras con Google, tu foto.',
+      'Los reportes de calle que publicas son públicos: cualquiera ve el punto, el tipo, el comentario y la hora (no tu nombre).',
+      'El mapa y la búsqueda son de Google Maps; las cuentas y los reportes se guardan en Firebase, de Google.',
       'Tranqui no tiene publicidad ni vende datos.'
     ],
     privacyPolicy: 'Leer la política de privacidad completa',
-    noAccountsYet:
-      'Tranqui todavía no tiene cuentas de usuario. Cuando existan, aquí mismo podrás borrar tu cuenta.',
+    signInToDelete: '¿Tienes cuenta? Inicia sesión para borrarla junto con tus reportes.',
     deleteData: 'Borrar mis datos',
-    deleteDataSub: 'Borra de este teléfono tus reportes, tu idioma y tus avisos.',
+    deleteDataSub: 'Borra de este teléfono tu idioma, tus avisos y tus preferencias.',
     deleteConfirm: '¿Borrar todos tus datos de Tranqui en este teléfono? No se puede deshacer.',
     deleteConfirmYes: 'Sí, borrar',
+    deleteAccount: 'Borrar mi cuenta',
+    deleteAccountSub: 'Borra tu cuenta de Tranqui, todos los reportes que publicaste y lo guardado en este teléfono.',
+    deleteAccountConfirm: '¿Borrar tu cuenta y todos tus reportes? No se puede deshacer.',
+    deleteAccountDone: 'Listo, tu cuenta y tus reportes se borraron. Para quitar el permiso de ubicación, ve a los ajustes del teléfono.',
+    deleteNeedsRecentLogin: 'Por seguridad, cierra sesión, vuelve a entrar y repite el borrado.',
+    deleteAccountError: 'No se pudo borrar la cuenta. Revisa tu conexión e inténtalo de nuevo.',
     cancel: 'Cancelar',
     deleteDone:
       'Listo, tus datos se borraron. Para quitar el permiso de ubicación, ve a los ajustes del teléfono.'
@@ -116,17 +128,23 @@ export const TEXTOS_APP: Record<IdiomaCodigo, TextosApp> = {
     privacyTitle: 'Privacy and your data',
     privacyPoints: [
       'Your location is used on your phone to show your area. Tranqui does not store it or send it to its servers.',
-      'Your street reports, language and alerts are stored only on this phone.',
-      'The map and address search are provided by Google Maps, which receives those requests.',
+      'An account is optional. If you sign in, Tranqui stores your name, your email and, if you use Google, your photo.',
+      'Street reports you publish are public: anyone sees the spot, type, comment and time (not your name).',
+      'The map and search come from Google Maps; accounts and reports are stored in Google’s Firebase.',
       'Tranqui has no ads and does not sell data.'
     ],
     privacyPolicy: 'Read the full privacy policy',
-    noAccountsYet:
-      'Tranqui does not have user accounts yet. When it does, you will be able to delete your account right here.',
+    signInToDelete: 'Have an account? Sign in to delete it along with your reports.',
     deleteData: 'Delete my data',
-    deleteDataSub: 'Deletes your reports, language and alerts from this phone.',
+    deleteDataSub: 'Deletes your language, alerts and preferences from this phone.',
     deleteConfirm: 'Delete all your Tranqui data on this phone? This cannot be undone.',
     deleteConfirmYes: 'Yes, delete',
+    deleteAccount: 'Delete my account',
+    deleteAccountSub: 'Deletes your Tranqui account, every report you published and what is stored on this phone.',
+    deleteAccountConfirm: 'Delete your account and all your reports? This cannot be undone.',
+    deleteAccountDone: 'Done, your account and reports were deleted. To remove location access, go to your phone settings.',
+    deleteNeedsRecentLogin: 'For security, sign out, sign in again and repeat the deletion.',
+    deleteAccountError: 'The account could not be deleted. Check your connection and try again.',
     cancel: 'Cancel',
     deleteDone:
       'Done, your data was deleted. To remove location access, go to your phone settings.'
@@ -161,17 +179,23 @@ export const TEXTOS_APP: Record<IdiomaCodigo, TextosApp> = {
     privacyTitle: 'Privacidade e seus dados',
     privacyPoints: [
       'Sua localização é usada no celular para mostrar sua área. O Tranqui não a guarda nem a envia aos seus servidores.',
-      'Seus relatos de rua, seu idioma e seus avisos ficam salvos só neste celular.',
-      'O mapa e a busca de endereços são do Google Maps, que recebe essas consultas.',
+      'A conta é opcional. Se você entrar, o Tranqui guarda seu nome, seu e-mail e, se entrar com o Google, sua foto.',
+      'Os relatos de rua que você publica são públicos: qualquer pessoa vê o ponto, o tipo, o comentário e a hora (não o seu nome).',
+      'O mapa e a busca são do Google Maps; as contas e os relatos ficam no Firebase, do Google.',
       'O Tranqui não tem publicidade nem vende dados.'
     ],
     privacyPolicy: 'Ler a política de privacidade completa',
-    noAccountsYet:
-      'O Tranqui ainda não tem contas de usuário. Quando tiver, você poderá apagar sua conta aqui mesmo.',
+    signInToDelete: 'Tem conta? Entre para apagá-la junto com seus relatos.',
     deleteData: 'Apagar meus dados',
-    deleteDataSub: 'Apaga deste celular seus relatos, seu idioma e seus avisos.',
+    deleteDataSub: 'Apaga deste celular seu idioma, seus avisos e suas preferências.',
     deleteConfirm: 'Apagar todos os seus dados do Tranqui neste celular? Não é possível desfazer.',
     deleteConfirmYes: 'Sim, apagar',
+    deleteAccount: 'Apagar minha conta',
+    deleteAccountSub: 'Apaga sua conta do Tranqui, todos os relatos que você publicou e o que está salvo neste celular.',
+    deleteAccountConfirm: 'Apagar sua conta e todos os seus relatos? Não é possível desfazer.',
+    deleteAccountDone: 'Pronto, sua conta e seus relatos foram apagados. Para remover o acesso à localização, vá aos ajustes do celular.',
+    deleteNeedsRecentLogin: 'Por segurança, saia, entre de novo e repita a exclusão.',
+    deleteAccountError: 'Não foi possível apagar a conta. Verifique sua conexão e tente de novo.',
     cancel: 'Cancelar',
     deleteDone:
       'Pronto, seus dados foram apagados. Para remover o acesso à localização, vá aos ajustes do celular.'
@@ -206,17 +230,23 @@ export const TEXTOS_APP: Record<IdiomaCodigo, TextosApp> = {
     privacyTitle: 'Confidentialité et vos données',
     privacyPoints: [
       'Votre position est utilisée sur le téléphone pour afficher votre zone. Tranqui ne la conserve pas et ne l’envoie pas à ses serveurs.',
-      'Vos signalements, votre langue et vos alertes sont enregistrés uniquement sur ce téléphone.',
-      'La carte et la recherche d’adresses sont fournies par Google Maps, qui reçoit ces requêtes.',
+      'Le compte est facultatif. Si vous vous connectez, Tranqui conserve votre nom, votre e-mail et, avec Google, votre photo.',
+      'Les signalements de rue que vous publiez sont publics : tout le monde voit le lieu, le type, le commentaire et l’heure (pas votre nom).',
+      'La carte et la recherche viennent de Google Maps ; les comptes et les signalements sont stockés dans Firebase, de Google.',
       'Tranqui n’a pas de publicité et ne vend pas de données.'
     ],
     privacyPolicy: 'Lire la politique de confidentialité complète',
-    noAccountsYet:
-      'Tranqui n’a pas encore de comptes utilisateur. Quand ils existeront, vous pourrez supprimer votre compte ici même.',
+    signInToDelete: 'Vous avez un compte ? Connectez-vous pour le supprimer avec vos signalements.',
     deleteData: 'Supprimer mes données',
-    deleteDataSub: 'Supprime de ce téléphone vos signalements, votre langue et vos alertes.',
+    deleteDataSub: 'Supprime de ce téléphone votre langue, vos alertes et vos préférences.',
     deleteConfirm: 'Supprimer toutes vos données Tranqui sur ce téléphone ? C’est irréversible.',
     deleteConfirmYes: 'Oui, supprimer',
+    deleteAccount: 'Supprimer mon compte',
+    deleteAccountSub: 'Supprime votre compte Tranqui, tous les signalements publiés et ce qui est enregistré sur ce téléphone.',
+    deleteAccountConfirm: 'Supprimer votre compte et tous vos signalements ? C’est irréversible.',
+    deleteAccountDone: 'C’est fait, votre compte et vos signalements ont été supprimés. Pour retirer l’accès à la position, allez dans les réglages du téléphone.',
+    deleteNeedsRecentLogin: 'Par sécurité, déconnectez-vous, reconnectez-vous et recommencez la suppression.',
+    deleteAccountError: 'Impossible de supprimer le compte. Vérifiez votre connexion et réessayez.',
     cancel: 'Annuler',
     deleteDone:
       'C’est fait, vos données ont été supprimées. Pour retirer l’accès à la position, allez dans les réglages du téléphone.'

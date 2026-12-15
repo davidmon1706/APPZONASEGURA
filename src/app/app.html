@@ -54,6 +54,28 @@
         }
       </select>
     </label>
+
+    <button
+      id="btn-cuenta"
+      type="button"
+      class="btn-cuenta"
+      [class.conectado]="authService.usuario() !== null"
+      [attr.aria-label]="tx().auth.accountLabel"
+      (click)="abrirCuenta()">
+      @if (authService.usuario(); as usr) {
+        @if (usr.photoURL) {
+          <img class="avatar-cuenta" [src]="usr.photoURL" [alt]="nombreCuentaCorto()" referrerpolicy="no-referrer" />
+        } @else {
+          <span class="inicial-cuenta" aria-hidden="true">{{ inicialCuenta() }}</span>
+        }
+      } @else {
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M5 20a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      }
+      <span class="cuenta-etiqueta">{{ nombreCuentaCorto() }}</span>
+    </button>
   </header>
 
   <!-- Área del mapa y tarjetas flotantes -->
@@ -555,17 +577,22 @@
           <textarea
             class="campo-reporte"
             rows="3"
+            maxlength="500"
             [placeholder]="tx().reportPlaceholder"
             [ngModel]="comentarioTexto()"
             (ngModelChange)="comentarioTexto.set($event)">
           </textarea>
 
+          @if (mensajeErrorReporte()) {
+            <div class="aviso" role="alert">{{ mensajeErrorReporte() }}</div>
+          }
+
           <button
             type="button"
             class="btn btn-guardar"
-            [disabled]="!comentarioTexto().trim()"
+            [disabled]="!comentarioTexto().trim() || guardandoReporte()"
             (click)="guardarReporte()">
-            {{ tx().reportSubmit }}
+            {{ guardandoReporte() ? tx().reportSaving : tx().reportSubmit }}
           </button>
         }
       </section>
@@ -669,16 +696,27 @@
         </p>
 
         <div class="zona-borrar">
-          <b>{{ txa().deleteData }}</b>
-          <small>{{ txa().deleteDataSub }}</small>
-          <small>{{ txa().noAccountsYet }}</small>
+          @if (authService.usuario()) {
+            <b>{{ txa().deleteAccount }}</b>
+            <small>{{ txa().deleteAccountSub }}</small>
+          } @else {
+            <b>{{ txa().deleteData }}</b>
+            <small>{{ txa().deleteDataSub }}</small>
+            <small>{{ txa().signInToDelete }}</small>
+          }
 
           @if (mensajeBorrado()) {
             <div class="aviso" role="status">{{ mensajeBorrado() }}</div>
           } @else if (confirmandoBorrado()) {
-            <div class="aviso" role="alert">{{ txa().deleteConfirm }}</div>
+            <div class="aviso" role="alert">
+              {{ authService.usuario() ? txa().deleteAccountConfirm : txa().deleteConfirm }}
+            </div>
             <div class="botones-dlg">
-              <button type="button" class="btn btn-peligro" (click)="borrarMisDatos()">
+              <button
+                type="button"
+                class="btn btn-peligro"
+                [disabled]="authService.cargando()"
+                (click)="borrarMisDatos()">
                 {{ txa().deleteConfirmYes }}
               </button>
               <button type="button" class="btn btn-secundario" (click)="confirmandoBorrado.set(false)">
@@ -687,7 +725,7 @@
             </div>
           } @else {
             <button type="button" class="btn btn-peligro" (click)="confirmandoBorrado.set(true)">
-              {{ txa().deleteData }}
+              {{ authService.usuario() ? txa().deleteAccount : txa().deleteData }}
             </button>
           }
         </div>
@@ -695,6 +733,171 @@
         <button type="button" class="btn btn-secundario" (click)="dlgPrivacidadAbierto.set(false)">
           {{ tx().close }}
         </button>
+      </div>
+    </div>
+  }
+
+  <!-- Diálogo de cuenta (Google y correo/contraseña) -->
+  @if (dlgCuentaAbierto()) {
+    <div class="dlg-backdrop" (click)="cerrarCuenta()">
+      <div class="dlg-card dlg-cuenta" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="panel-cab">
+          <div>
+            <h3>{{ authService.usuario() ? tx().auth.signedInAs : tx().auth.title }}</h3>
+            @if (!authService.usuario()) {
+              <p class="auth-sub">{{ tx().auth.subtitle }}</p>
+            }
+          </div>
+          <button type="button" class="cerrar" [attr.aria-label]="tx().close" (click)="cerrarCuenta()">×</button>
+        </div>
+
+        @if (authService.usuario(); as usr) {
+          <div class="perfil-card">
+            @if (usr.photoURL) {
+              <img class="avatar-perfil" [src]="usr.photoURL" [alt]="nombreCuentaCorto()" referrerpolicy="no-referrer" />
+            } @else {
+              <span class="inicial-perfil" aria-hidden="true">{{ inicialCuenta() }}</span>
+            }
+            <div class="perfil-datos">
+              <b>{{ usr.displayName || usr.email }}</b>
+              @if (usr.email && usr.displayName) {
+                <small>{{ usr.email }}</small>
+              }
+              <span class="etiqueta-plus">
+                {{ usr.providerId === 'google.com' ? tx().auth.providerGoogle : tx().auth.providerEmail }}
+              </span>
+            </div>
+          </div>
+
+          @if (authErrorTexto()) {
+            <div class="auth-error" role="alert">{{ authErrorTexto() }}</div>
+            @if (authService.mostrarCodigoErrorTecnico && authService.codigoErrorTecnico()) {
+              <small class="auth-error-detalle">Código: {{ authService.codigoErrorTecnico() }}</small>
+            }
+          }
+
+          <button
+            type="button"
+            class="btn btn-guardar btn-salir"
+            [disabled]="authService.cargando()"
+            (click)="salirCuenta()">
+            {{ tx().auth.signOut }}
+          </button>
+
+          <button
+            type="button"
+            class="enlace auth-link"
+            (click)="dlgCuentaAbierto.set(false); abrirPrivacidad(); confirmandoBorrado.set(true)">
+            {{ txa().deleteAccount }}
+          </button>
+        } @else {
+          @if (!authService.configurada()) {
+            <div class="aviso">{{ tx().auth.missingConfig }}</div>
+          }
+
+          <button
+            type="button"
+            class="btn-google"
+            [disabled]="authService.cargando()"
+            (click)="entrarConGoogle()">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z" />
+              <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z" />
+              <path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z" />
+              <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+            </svg>
+            <span>{{ tx().auth.googleBtn }}</span>
+          </button>
+
+          <div class="auth-separador"><span>{{ tx().auth.orEmail }}</span></div>
+
+          <div class="auth-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="authModo() === 'login'"
+              [class.activo]="authModo() === 'login'"
+              (click)="cambiarModoAuth('login')">
+              {{ tx().auth.tabLogin }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="authModo() === 'registro'"
+              [class.activo]="authModo() === 'registro'"
+              (click)="cambiarModoAuth('registro')">
+              {{ tx().auth.tabSignup }}
+            </button>
+          </div>
+
+          <form class="auth-form" (ngSubmit)="enviarAuthCorreo()">
+            @if (authModo() === 'registro') {
+              <label class="auth-campo">
+                <span>{{ tx().auth.nameLabel }}</span>
+                <input
+                  type="text"
+                  name="authNombre"
+                  autocomplete="name"
+                  [placeholder]="tx().auth.namePlaceholder"
+                  [ngModel]="authNombre()"
+                  (ngModelChange)="authNombre.set($event)" />
+              </label>
+            }
+
+            <label class="auth-campo">
+              <span>{{ tx().auth.emailLabel }}</span>
+              <input
+                type="email"
+                name="authCorreo"
+                required
+                autocomplete="email"
+                [placeholder]="tx().auth.emailPlaceholder"
+                [ngModel]="authCorreo()"
+                (ngModelChange)="authCorreo.set($event)" />
+            </label>
+
+            <label class="auth-campo">
+              <span>{{ tx().auth.passwordLabel }}</span>
+              <input
+                type="password"
+                name="authClave"
+                required
+                minlength="6"
+                [autocomplete]="authModo() === 'registro' ? 'new-password' : 'current-password'"
+                [placeholder]="tx().auth.passwordPlaceholder"
+                [ngModel]="authClave()"
+                (ngModelChange)="authClave.set($event)" />
+            </label>
+
+            @if (authErrorTexto()) {
+              <div class="auth-error" role="alert">{{ authErrorTexto() }}</div>
+              @if (authService.mostrarCodigoErrorTecnico && authService.codigoErrorTecnico()) {
+                <small class="auth-error-detalle">Código: {{ authService.codigoErrorTecnico() }}</small>
+              }
+            }
+
+            @if (authService.avisoRecuperacion()) {
+              <div class="auth-ok" role="status">{{ tx().auth.resetSent }}</div>
+            }
+
+            <button
+              type="submit"
+              class="btn btn-guardar"
+              [disabled]="authService.cargando()">
+              {{ authModo() === 'registro' ? tx().auth.submitSignup : tx().auth.submitLogin }}
+            </button>
+          </form>
+
+          @if (authModo() === 'login') {
+            <button
+              type="button"
+              class="enlace auth-link"
+              [disabled]="authService.cargando()"
+              (click)="solicitarRecuperacionClave()">
+              {{ tx().auth.forgotPassword }}
+            </button>
+          }
+        }
       </div>
     </div>
   }

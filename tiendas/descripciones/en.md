@@ -16,7 +16,7 @@ Tranqui: Colombia safety map
 Colombia safety map with official data, SOS button and a scam guide.
 ```
 
-**Descripción completa** (4000): 1436 caracteres
+**Descripción completa** (4000): 1462 caracteres
 
 ```text
 Tranqui tells you how safe the area you are in is in Colombia, using official data and in your language.
@@ -43,7 +43,7 @@ WORKS WITHOUT SIGNAL
 SOS, the guide and your area’s level keep working even when you are offline.
 
 YOUR PRIVACY
-Tranqui does not store your location or send it to its servers. No accounts, no ads, no tracking. You can delete your data from the app.
+Tranqui does not store your location or send it to its servers. An account is optional. No ads, no tracking. You can delete your account and reports from the app.
 
 4 LANGUAGES
 Spanish, English, Portuguese and French.

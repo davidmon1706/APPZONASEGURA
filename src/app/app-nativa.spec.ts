@@ -1,6 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 import { TEXTOS_APP } from './data/tranqui-i18n-app';
+import { AUTH_DRIVER, type AuthDriver, type UsuarioAuth } from './services/auth.service';
+import { ReportesService } from './services/reportes.service';
 import { MunicipiosDataset, SeguridadColombiaService } from './services/seguridad-colombia.service';
 
 // Pruebas de las funciones para las tiendas: permiso explicado, sin conexión, avisos y borrado de datos.
@@ -53,6 +56,64 @@ const DATASET: MunicipiosDataset = {
   ]
 };
 
+const USUARIA: UsuarioAuth = {
+  uid: 'u-1',
+  email: 'viajera@example.com',
+  displayName: 'Viajera',
+  photoURL: null,
+  providerId: 'password'
+};
+
+// Cuenta simulada: arranca con o sin sesión y permite probar el borrado de la cuenta.
+function crearDriver(usuarioInicial: UsuarioAuth | null, errorAlBorrar?: string) {
+  let avisar: ((u: UsuarioAuth | null) => void) | null = null;
+  const eliminarCuenta = vi.fn(async () => {
+    if (errorAlBorrar) throw { code: errorAlBorrar };
+    avisar?.(null);
+  });
+  const driver: AuthDriver = {
+    estaConfigurado: () => true,
+    suscribirEstado: cb => {
+      avisar = cb;
+      cb(usuarioInicial);
+      return () => undefined;
+    },
+    procesarRedireccion: async () => undefined,
+    iniciarConGoogle: async () => undefined,
+    registrarConCorreo: async () => null,
+    iniciarConCorreo: async () => undefined,
+    recuperarClave: async () => undefined,
+    cerrarSesion: async () => undefined,
+    eliminarCuenta
+  };
+  return { driver, eliminarCuenta };
+}
+
+function crearReportesSimulados() {
+  return {
+    reportes: signal([]),
+    estado: signal('listo'),
+    guardar: vi.fn(async () => 'guardado'),
+    borrarReportesDe: vi.fn(async () => true),
+    observarPorUsuario: () => () => undefined
+  };
+}
+
+let reportesSimulados: ReturnType<typeof crearReportesSimulados>;
+
+async function configurar(usuarioInicial: UsuarioAuth | null = null, errorAlBorrar?: string) {
+  const cuenta = crearDriver(usuarioInicial, errorAlBorrar);
+  reportesSimulados = crearReportesSimulados();
+  await TestBed.configureTestingModule({
+    imports: [App],
+    providers: [
+      { provide: AUTH_DRIVER, useValue: cuenta.driver },
+      { provide: ReportesService, useValue: reportesSimulados }
+    ]
+  }).compileComponents();
+  return cuenta;
+}
+
 function simularNotificaciones(display: 'granted' | 'denied' = 'granted') {
   return {
     checkPermissions: vi.fn().mockResolvedValue({ display }),
@@ -84,9 +145,8 @@ function crearApp(opciones: { conectado?: boolean; notificaciones?: ReturnType<t
 describe('App · funciones para las tiendas', () => {
   const geoOriginal = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
 
-  beforeEach(async () => {
+  beforeEach(() => {
     localStorage.clear();
-    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
   });
 
   afterEach(() => {
@@ -107,6 +167,7 @@ describe('App · funciones para las tiendas', () => {
   });
 
   it('explica el permiso de ubicación antes de pedirlo y respeta "Ahora no"', async () => {
+    await configurar();
     const getCurrentPosition = vi.fn();
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
@@ -129,6 +190,7 @@ describe('App · funciones para las tiendas', () => {
   });
 
   it('pide el GPS solo después de tocar "Permitir ubicación"', async () => {
+    await configurar();
     const getCurrentPosition = vi.fn((ok: PositionCallback) =>
       ok({
         timestamp: 1,
@@ -149,6 +211,7 @@ describe('App · funciones para las tiendas', () => {
   });
 
   it('muestra el aviso sin conexión y la zona del GPS cuando no carga el mapa', async () => {
+    await configurar();
     const { fixture, app } = crearApp({ conectado: false });
     fixture.detectChanges();
     await fixture.whenStable();
@@ -168,6 +231,7 @@ describe('App · funciones para las tiendas', () => {
   });
 
   it('avisa una sola vez al entrar a una zona roja y otra vez si sale y vuelve', async () => {
+    await configurar();
     const notificaciones = simularNotificaciones('granted');
     const { fixture, app } = crearApp({ notificaciones });
     app.ubicacionUsuario.set({ lat: 5.82296, lng: -73.03063 }); // Duitama, verde
@@ -195,13 +259,15 @@ describe('App · funciones para las tiendas', () => {
   });
 
   it('no activa los avisos si el usuario niega las notificaciones', async () => {
+    await configurar();
     const { app } = crearApp({ notificaciones: simularNotificaciones('denied') });
     await app.alternarAlertas();
     expect(app.alertasZonaRoja()).toBe(false);
     expect(app.avisoAlertas()).toBe(app.txa().alertsDenied);
   });
 
-  it('borra los datos guardados en el teléfono con confirmación', async () => {
+  it('borra los datos guardados en el teléfono cuando no hay sesión', async () => {
+    await configurar(null);
     const notificaciones = simularNotificaciones();
     const { fixture, app } = crearApp({ notificaciones });
     localStorage.setItem('tranqui.alertasRojas', '1');
@@ -211,7 +277,6 @@ describe('App · funciones para las tiendas', () => {
     app.alertasZonaRoja.set(true);
     app.coordenadasSeleccionadas.set({ lat: 4.6, lng: -74.1 });
     app.comentarioTexto.set('Calle oscura');
-    app.guardarReporte();
     app.ubicacionUsuario.set({ lat: 4.6, lng: -74.1 });
 
     app.abrirPrivacidad();
@@ -227,10 +292,59 @@ describe('App · funciones para las tiendas', () => {
     expect(localStorage.getItem('tranqui.ubicacion')).toBeNull();
     expect(localStorage.getItem('idioma')).toBeNull();
     expect(localStorage.getItem('otra-app')).toBe('no tocar');
-    expect(app.reportes()).toEqual([]);
+    expect(app.coordenadasSeleccionadas()).toBeNull();
+    expect(app.comentarioTexto()).toBe('');
+    expect(reportesSimulados.borrarReportesDe).not.toHaveBeenCalled();
     expect(app.alertasZonaRoja()).toBe(false);
     expect(app.ubicacionUsuario()).toBeNull();
     expect(notificaciones.removeAllDeliveredNotifications).toHaveBeenCalled();
     expect(app.mensajeBorrado()).toBe(app.txa().deleteDone);
+  });
+
+  it('con sesión abierta borra los reportes publicados y luego la cuenta', async () => {
+    const cuenta = await configurar(USUARIA);
+    const { fixture, app } = crearApp();
+    localStorage.setItem('tranqui.alertasRojas', '1');
+
+    app.abrirPrivacidad();
+    fixture.detectChanges();
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.querySelector('.zona-borrar b')?.textContent).toContain(app.txa().deleteAccount);
+
+    await app.borrarMisDatos();
+
+    expect(reportesSimulados.borrarReportesDe).toHaveBeenCalledWith('u-1');
+    expect(cuenta.eliminarCuenta).toHaveBeenCalledTimes(1);
+    expect(reportesSimulados.borrarReportesDe.mock.invocationCallOrder[0]).toBeLessThan(
+      cuenta.eliminarCuenta.mock.invocationCallOrder[0]
+    );
+    expect(app.authService.usuario()).toBeNull();
+    expect(localStorage.getItem('tranqui.alertasRojas')).toBeNull();
+    expect(app.mensajeBorrado()).toBe(app.txa().deleteAccountDone);
+  });
+
+  it('pide volver a iniciar sesión si Firebase exige una sesión reciente para borrar', async () => {
+    const cuenta = await configurar(USUARIA, 'auth/requires-recent-login');
+    const { app } = crearApp();
+    localStorage.setItem('tranqui.alertasRojas', '1');
+
+    await app.borrarMisDatos();
+
+    expect(cuenta.eliminarCuenta).toHaveBeenCalled();
+    expect(app.authService.usuario()?.uid).toBe('u-1');
+    expect(app.mensajeBorrado()).toBe(app.txa().deleteNeedsRecentLogin);
+    // No borra nada local si la cuenta sigue existiendo
+    expect(localStorage.getItem('tranqui.alertasRojas')).toBe('1');
+  });
+
+  it('no borra la cuenta si no pudo borrar antes los reportes', async () => {
+    const cuenta = await configurar(USUARIA);
+    const { app } = crearApp();
+    reportesSimulados.borrarReportesDe.mockResolvedValueOnce(false);
+
+    await app.borrarMisDatos();
+
+    expect(cuenta.eliminarCuenta).not.toHaveBeenCalled();
+    expect(app.mensajeBorrado()).toBe(app.txa().deleteAccountError);
   });
 });

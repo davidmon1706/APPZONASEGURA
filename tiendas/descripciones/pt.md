@@ -16,7 +16,7 @@ Tranqui: mapa de segurança
 Mapa de segurança da Colômbia com dados oficiais, SOS e guia contra golpes.
 ```
 
-**Descripción completa** (4000): 1460 caracteres
+**Descripción completa** (4000): 1482 caracteres
 
 ```text
 O Tranqui mostra o quão segura é a área onde você está na Colômbia, com dados oficiais e no seu idioma.
@@ -43,7 +43,7 @@ FUNCIONA SEM SINAL
 O SOS, o guia e o nível da sua área continuam funcionando mesmo sem internet.
 
 SUA PRIVACIDADE
-O Tranqui não guarda sua localização nem a envia aos seus servidores. Sem contas, sem publicidade e sem rastreamento. Você pode apagar seus dados pelo app.
+O Tranqui não guarda sua localização nem a envia aos seus servidores. A conta é opcional. Sem publicidade e sem rastreamento. Você pode apagar sua conta e seus relatos pelo app.
 
 4 IDIOMAS
 Espanhol, inglês, português e francês.

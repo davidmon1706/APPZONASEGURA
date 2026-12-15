@@ -28,6 +28,8 @@ import {
   PRECIOS_PLUS,
   TEXTOS_TRANQUI
 } from './data/tranqui-i18n';
+import { AuthService } from './services/auth.service';
+import { ReportesService } from './services/reportes.service';
 import {
   anillosGoogleMaps,
   centroidePoligono,
@@ -54,11 +56,12 @@ type TabNav = 'mapa' | 'sos' | 'guia' | 'plus';
 type VistaPanel = 'municipio' | 'zona' | 'sos' | 'guia' | 'plus' | 'reporte' | null;
 
 interface ZonaReporte {
-  id: number;
+  id: string;
   position: google.maps.LatLngLiteral;
   tipo: 'segura' | 'insegura';
   comentario: string;
   fecha: string;
+  autorUid: string;
   circleOptions: google.maps.CircleOptions;
   markerOptions: google.maps.MarkerOptions;
 }
@@ -134,7 +137,9 @@ function idiomaInicial(): IdiomaCodigo {
 })
 export class App implements OnInit, AfterViewInit, OnDestroy {
   private readonly ngZone = inject(NgZone);
+  readonly authService = inject(AuthService);
   readonly seguridadService = inject(SeguridadColombiaService);
+  private readonly reportesService = inject(ReportesService);
   private inputConAutocomplete: HTMLInputElement | null = null;
   private watchUbicacionId: string | null = null;
   private seguimientoEnCurso: Promise<void> | null = null;
@@ -169,6 +174,18 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   red: Pick<typeof Network, 'getStatus' | 'addListener'> = Network;
   private ultimaZonaAvisada: string | null = null;
   private siguienteIdAviso = 1;
+
+  readonly nombreCuentaCorto = computed(() => {
+    const u = this.authService.usuario();
+    if (!u) return this.tx().auth.accountBtn;
+    const base = (u.displayName || u.email || this.tx().auth.accountBtn).trim();
+    return base.split(/[\s@]/)[0] || base;
+  });
+  readonly inicialCuenta = computed(() => this.nombreCuentaCorto().slice(0, 1).toUpperCase());
+  readonly authErrorTexto = computed(() => {
+    const code = this.authService.errorCodigo();
+    return code ? this.tx().auth.errors[code] : '';
+  });
 
   readonly coloresSemaforo = COLORES_SEMAFORO;
   readonly etiquetasSemaforo = ETIQUETAS_SEMAFORO;
@@ -240,7 +257,46 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   coordenadasSeleccionadas = signal<google.maps.LatLngLiteral | null>(null);
   tipoReporte = signal<'segura' | 'insegura'>('insegura');
   comentarioTexto = signal('');
-  reportes = signal<ZonaReporte[]>([]);
+  guardandoReporte = signal(false);
+  errorReporte = signal<'configuracion' | 'login' | 'guardar' | null>(null);
+  readonly reportes = computed<ZonaReporte[]>(() =>
+    this.reportesService.reportes().map(reporte => {
+      const esSegura = reporte.tipo === 'segura';
+      const color = esSegura ? '#1e9e5a' : '#e0412f';
+      return {
+        id: reporte.id,
+        position: { lat: reporte.lat, lng: reporte.lng },
+        tipo: reporte.tipo,
+        comentario: reporte.comentario,
+        fecha: reporte.creadoEn.toLocaleTimeString(this.tx().locale, {
+          hour: '2-digit',
+          minute: '2-digit'
+        }),
+        autorUid: reporte.autorUid,
+        circleOptions: {
+          fillColor: color,
+          fillOpacity: 0.35,
+          strokeColor: color,
+          strokeWeight: 2,
+          zIndex: 3,
+          radius: 80
+        },
+        markerOptions: {
+          icon: esSegura
+            ? 'https://maps.google.com/mapfiles/ms/icons/green-dot.png'
+            : 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+          zIndex: 4
+        }
+      };
+    })
+  );
+  readonly mensajeErrorReporte = computed(() => {
+    const error = this.errorReporte();
+    if (error === 'configuracion') return this.tx().reportErrors.firebase;
+    if (error === 'login') return this.tx().reportErrors.login;
+    if (error === 'guardar') return this.tx().reportErrors.save;
+    return '';
+  });
   filtroTipo = signal<FiltroZona>('todas');
   mostrarReportesCalle = signal(true);
   reporteActivo = signal<ZonaReporte | null>(null);
@@ -258,6 +314,11 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   vistaPanel = signal<VistaPanel>(null);
   tabActiva = signal<TabNav>('mapa');
   dlgInfoAbierto = signal(false);
+  dlgCuentaAbierto = signal(false);
+  authModo = signal<'login' | 'registro'>('login');
+  authNombre = signal('');
+  authCorreo = signal('');
+  authClave = signal('');
   estadoCompartir = signal<string | null>(null);
   boundsVisibles = signal<{ north: number; south: number; east: number; west: number } | null>(
     null
@@ -602,6 +663,22 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async borrarMisDatos() {
+    // Con sesión abierta: primero los reportes publicados (necesitan la sesión) y luego la cuenta.
+    const usuario = this.authService.usuario();
+    if (usuario) {
+      const reportesBorrados = await this.reportesService.borrarReportesDe(usuario.uid);
+      const resultado = reportesBorrados ? await this.authService.eliminarCuenta() : 'error';
+      if (resultado !== 'borrada') {
+        this.confirmandoBorrado.set(false);
+        this.mensajeBorrado.set(
+          resultado === 'requiere-login-reciente'
+            ? this.txa().deleteNeedsRecentLogin
+            : this.txa().deleteAccountError
+        );
+        return;
+      }
+    }
+
     try {
       for (const clave of Object.keys(localStorage)) {
         if (clave.startsWith('tranqui.') || clave === 'idioma') localStorage.removeItem(clave);
@@ -610,8 +687,9 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       // Sin acceso a localStorage
     }
 
-    this.reportes.set([]);
     this.reporteActivo.set(null);
+    this.coordenadasSeleccionadas.set(null);
+    this.comentarioTexto.set('');
     this.alertasZonaRoja.set(false);
     this.avisoAlertas.set(null);
     this.ultimaZonaAvisada = null;
@@ -630,10 +708,8 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       // En la web no hay avisos guardados
     }
 
-    // Cuando Tranqui tenga cuentas de usuario, aquí se debe llamar al servicio que borra la cuenta
-    // y sus datos en el servidor. Las tiendas lo exigen apenas exista el registro.
     this.confirmandoBorrado.set(false);
-    this.mensajeBorrado.set(this.txa().deleteDone);
+    this.mensajeBorrado.set(usuario ? this.txa().deleteAccountDone : this.txa().deleteDone);
   }
 
   cambiarIdioma(nuevo: IdiomaCodigo) {
@@ -642,6 +718,57 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       localStorage.setItem('idioma', nuevo);
     } catch {
       // Sin acceso a localStorage
+    }
+  }
+
+  abrirCuenta() {
+    this.authService.limpiarMensajes();
+    this.dlgCuentaAbierto.set(true);
+  }
+
+  cerrarCuenta() {
+    this.authService.limpiarMensajes();
+    this.dlgCuentaAbierto.set(false);
+  }
+
+  cambiarModoAuth(modo: 'login' | 'registro') {
+    this.authModo.set(modo);
+    this.authService.limpiarMensajes();
+  }
+
+  async entrarConGoogle() {
+    const ok = await this.authService.iniciarConGoogle();
+    if (ok) {
+      this.authClave.set('');
+      this.dlgCuentaAbierto.set(false);
+    }
+  }
+
+  async enviarAuthCorreo() {
+    const ok =
+      this.authModo() === 'registro'
+        ? await this.authService.registrarConCorreo(
+            this.authNombre(),
+            this.authCorreo(),
+            this.authClave()
+          )
+        : await this.authService.iniciarConCorreo(this.authCorreo(), this.authClave());
+
+    if (ok) {
+      this.authClave.set('');
+      this.dlgCuentaAbierto.set(false);
+    }
+  }
+
+  async solicitarRecuperacionClave() {
+    await this.authService.recuperarClave(this.authCorreo());
+  }
+
+  async salirCuenta() {
+    const ok = await this.authService.cerrarSesion();
+    if (ok) {
+      this.authClave.set('');
+      this.dlgCuentaAbierto.set(false);
     }
   }
 
@@ -1034,6 +1161,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     const coords = this.puntoZonaTocado() ?? this.center();
     this.coordenadasSeleccionadas.set(coords);
     this.comentarioTexto.set('');
+    this.errorReporte.set(null);
     this.tabActiva.set('mapa');
     this.vistaPanel.set('reporte');
   }
@@ -1212,6 +1340,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       lng: event.latLng.lng()
     });
     this.comentarioTexto.set('');
+    this.errorReporte.set(null);
     this.tabActiva.set('mapa');
     this.vistaPanel.set('reporte');
   }
@@ -1258,39 +1387,37 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  guardarReporte() {
+  async guardarReporte() {
     const coords = this.coordenadasSeleccionadas();
     const texto = this.comentarioTexto().trim();
-    if (!coords || !texto) return;
+    if (!coords || !texto || this.guardandoReporte()) return;
 
-    const esSegura = this.tipoReporte() === 'segura';
-    const color = esSegura ? '#1e9e5a' : '#e0412f';
+    this.guardandoReporte.set(true);
+    this.errorReporte.set(null);
+    try {
+      const resultado = await this.reportesService.guardar({
+        lat: coords.lat,
+        lng: coords.lng,
+        tipo: this.tipoReporte(),
+        comentario: texto
+      });
 
-    const nuevoReporte: ZonaReporte = {
-      id: Date.now(),
-      position: coords,
-      tipo: this.tipoReporte(),
-      comentario: texto,
-      fecha: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      circleOptions: {
-        fillColor: color,
-        fillOpacity: 0.35,
-        strokeColor: color,
-        strokeWeight: 2,
-        zIndex: 3,
-        radius: 80
-      },
-      markerOptions: {
-        icon: esSegura
-          ? 'https://maps.google.com/mapfiles/ms/icons/green-dot.png'
-          : 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
-        zIndex: 4
+      if (resultado !== 'guardado') {
+        this.errorReporte.set(
+          resultado === 'sin-configuracion'
+            ? 'configuracion'
+            : resultado === 'requiere-login'
+              ? 'login'
+              : 'guardar'
+        );
+        return;
       }
-    };
 
-    this.reportes.update(lista => [...lista, nuevoReporte]);
-    this.coordenadasSeleccionadas.set(null);
-    this.vistaPanel.set(null);
+      this.coordenadasSeleccionadas.set(null);
+      this.vistaPanel.set(null);
+    } finally {
+      this.guardandoReporte.set(false);
+    }
   }
 
   abrirInfoReporte(reporte: ZonaReporte, marker: MapMarker) {

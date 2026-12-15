@@ -95,11 +95,54 @@ export interface TextosIdioma {
   reportTitle: string;
   reportPlaceholder: string;
   reportSubmit: string;
+  reportSaving: string;
+  reportErrors: { firebase: string; login: string; save: string };
   calcTitle: string;
   calcIntro: string;
   calcSteps: string[];
   calcImportant: string;
   reportPointHere: string;
+  auth: {
+    accountBtn: string;
+    accountLabel: string;
+    title: string;
+    subtitle: string;
+    googleBtn: string;
+    orEmail: string;
+    tabLogin: string;
+    tabSignup: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    submitLogin: string;
+    submitSignup: string;
+    forgotPassword: string;
+    resetSent: string;
+    signedInAs: string;
+    providerGoogle: string;
+    providerEmail: string;
+    signOut: string;
+    missingConfig: string;
+    errors: {
+      notConfigured: string;
+      invalidEmail: string;
+      wrongCredentials: string;
+      emailInUse: string;
+      weakPassword: string;
+      tooManyRequests: string;
+      network: string;
+      popupClosed: string;
+      unauthorizedDomain: string;
+      providerDisabled: string;
+      unsupportedEnvironment: string;
+      firebaseConfiguration: string;
+      accountExistsDifferentProvider: string;
+      generic: string;
+    };
+  };
 }
 
 export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
@@ -188,6 +231,12 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     reportTitle: 'Reportar esta ubicación',
     reportPlaceholder: 'Escribe tu comentario sobre esta zona...',
     reportSubmit: 'Publicar reporte en el mapa',
+    reportSaving: 'Guardando reporte…',
+    reportErrors: {
+      firebase: 'Conecta Firebase para activar los reportes compartidos.',
+      login: 'Inicia sesión para asociar este reporte con tu cuenta.',
+      save: 'No se pudo guardar el reporte. Revisa tu conexión e inténtalo de nuevo.'
+    },
     calcTitle: 'Cómo se calculan los colores',
     calcIntro: 'Usamos denuncias oficiales de la Policía Nacional publicadas en datos.gov.co y proyecciones de población del DANE.',
     calcSteps: [
@@ -197,7 +246,48 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
       'En Bogotá y Bucaramanga, cada localidad o comuna se compara con el promedio de su ciudad.'
     ],
     calcImportant: 'Importante: esto es una guía informativa, no una garantía. Muchos delitos no se denuncian.',
-    reportPointHere: 'Reportar este punto en la calle'
+    reportPointHere: 'Reportar este punto en la calle',
+    auth: {
+      accountBtn: 'Entrar',
+      accountLabel: 'Cuenta de usuario',
+      title: 'Tu cuenta en Tranqui',
+      subtitle: 'Inicia sesión con Google o crea una cuenta con tu correo.',
+      googleBtn: 'Continuar con Google',
+      orEmail: 'o con tu correo',
+      tabLogin: 'Iniciar sesión',
+      tabSignup: 'Crear cuenta',
+      nameLabel: 'Nombre',
+      namePlaceholder: 'Tu nombre',
+      emailLabel: 'Correo electrónico',
+      emailPlaceholder: 'nombre@correo.com',
+      passwordLabel: 'Contraseña',
+      passwordPlaceholder: 'Mínimo 6 caracteres',
+      submitLogin: 'Entrar con correo',
+      submitSignup: 'Crear cuenta',
+      forgotPassword: '¿Olvidaste tu contraseña?',
+      resetSent: 'Te enviamos un enlace a tu correo para restablecer la contraseña.',
+      signedInAs: 'Sesión iniciada',
+      providerGoogle: 'Cuenta de Google',
+      providerEmail: 'Correo y contraseña',
+      signOut: 'Cerrar sesión',
+      missingConfig: 'Falta conectar tu proyecto de Firebase en firebase.config.ts para activar el acceso real.',
+      errors: {
+        notConfigured: 'Configura primero tus credenciales de Firebase en firebase.config.ts.',
+        invalidEmail: 'El correo no tiene un formato válido.',
+        wrongCredentials: 'Correo o contraseña incorrectos.',
+        emailInUse: 'Ya existe una cuenta registrada con este correo.',
+        weakPassword: 'La contraseña debe tener al menos 6 caracteres.',
+        tooManyRequests: 'Demasiados intentos seguidos. Espera un momento e intenta de nuevo.',
+        network: 'Error de red. Verifica tu conexión a internet.',
+        popupClosed: 'Se cerró la ventana de Google antes de completar el inicio de sesión.',
+        unauthorizedDomain: 'Este dominio aún no está autorizado en Firebase Authentication.',
+        providerDisabled: 'El acceso con Google está desactivado en Firebase Authentication. Activa el proveedor Google en Firebase Console.',
+        unsupportedEnvironment: 'Este navegador o entorno no admite la ventana de acceso. Abre la app en un navegador web actualizado e intenta de nuevo.',
+        firebaseConfiguration: 'La configuración de Google Sign-In en Firebase no está completa. Revisa el proveedor Google y su configuración OAuth.',
+        accountExistsDifferentProvider: 'Ya existe una cuenta con este correo usando otro método de acceso. Entra con ese método primero.',
+        generic: 'No se pudo completar. Revisa que Google esté habilitado en Firebase y que el dominio de la app esté autorizado.'
+      }
+    }
   },
   en: {
     locale: 'en-US',
@@ -291,6 +381,12 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     reportTitle: 'Report this location',
     reportPlaceholder: 'Write your comment about this area...',
     reportSubmit: 'Publish report on map',
+    reportSaving: 'Saving report…',
+    reportErrors: {
+      firebase: 'Connect Firebase to enable shared reports.',
+      login: 'Sign in to link this report to your account.',
+      save: 'The report could not be saved. Check your connection and try again.'
+    },
     calcTitle: 'How the colors are calculated',
     calcIntro: 'We use official crime reports from the Colombian National Police published on datos.gov.co and DANE population data.',
     calcSteps: [
@@ -300,7 +396,48 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
       'In Bogotá and Bucaramanga, each district is compared with its city average.'
     ],
     calcImportant: 'Important: this is a guide, not a guarantee. Many crimes are never reported.',
-    reportPointHere: 'Report this street spot'
+    reportPointHere: 'Report this street spot',
+    auth: {
+      accountBtn: 'Sign in',
+      accountLabel: 'User account',
+      title: 'Your Tranqui account',
+      subtitle: 'Sign in with Google or create an account with email.',
+      googleBtn: 'Continue with Google',
+      orEmail: 'or with email',
+      tabLogin: 'Sign in',
+      tabSignup: 'Create account',
+      nameLabel: 'Name',
+      namePlaceholder: 'Your name',
+      emailLabel: 'Email',
+      emailPlaceholder: 'name@email.com',
+      passwordLabel: 'Password',
+      passwordPlaceholder: 'At least 6 characters',
+      submitLogin: 'Sign in with email',
+      submitSignup: 'Create account',
+      forgotPassword: 'Forgot your password?',
+      resetSent: 'We sent a password reset link to your email.',
+      signedInAs: 'Signed in',
+      providerGoogle: 'Google account',
+      providerEmail: 'Email & password',
+      signOut: 'Sign out',
+      missingConfig: 'Add your Firebase Web config in firebase.config.ts to enable live sign-in.',
+      errors: {
+        notConfigured: 'Add your Firebase credentials in firebase.config.ts first.',
+        invalidEmail: 'Please enter a valid email address.',
+        wrongCredentials: 'Incorrect email or password.',
+        emailInUse: 'An account with this email already exists.',
+        weakPassword: 'Password must be at least 6 characters.',
+        tooManyRequests: 'Too many attempts. Please wait a moment and try again.',
+        network: 'Network error. Check your internet connection.',
+        popupClosed: 'Google sign-in window was closed before finishing.',
+        unauthorizedDomain: 'This domain is not authorized in Firebase Authentication yet.',
+        providerDisabled: 'Google sign-in is disabled in Firebase Authentication. Enable the Google provider in Firebase Console.',
+        unsupportedEnvironment: 'This browser or environment does not support the sign-in window. Open the app in an up-to-date web browser and try again.',
+        firebaseConfiguration: 'Google Sign-In is not fully configured in Firebase. Check the Google provider and its OAuth settings.',
+        accountExistsDifferentProvider: 'An account with this email already uses another sign-in method. Sign in with that method first.',
+        generic: 'Sign-in failed. Check that Google is enabled in Firebase and the app domain is authorized.'
+      }
+    }
   },
   pt: {
     locale: 'pt-BR',
@@ -394,6 +531,12 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     reportTitle: 'Reportar esta localização',
     reportPlaceholder: 'Escreva seu comentário sobre esta zona...',
     reportSubmit: 'Publicar relato no mapa',
+    reportSaving: 'Salvando relato…',
+    reportErrors: {
+      firebase: 'Conecte o Firebase para ativar os relatos compartilhados.',
+      login: 'Entre na sua conta para vincular este relato ao seu perfil.',
+      save: 'Não foi possível salvar o relato. Verifique sua conexão e tente novamente.'
+    },
     calcTitle: 'Como as cores são calculadas',
     calcIntro: 'Usamos denúncias oficiais da Polícia Nacional publicadas em datos.gov.co e dados do DANE.',
     calcSteps: [
@@ -403,7 +546,48 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
       'Em Bogotá e Bucaramanga, cada zona é comparada com a média da sua cidade.'
     ],
     calcImportant: 'Importante: é um guia, não uma garantia. Muitos crimes não são denunciados.',
-    reportPointHere: 'Reportar este ponto na rua'
+    reportPointHere: 'Reportar este ponto na rua',
+    auth: {
+      accountBtn: 'Entrar',
+      accountLabel: 'Conta de usuário',
+      title: 'Sua conta no Tranqui',
+      subtitle: 'Entre com Google ou crie uma conta com seu e-mail.',
+      googleBtn: 'Continuar com Google',
+      orEmail: 'ou com seu e-mail',
+      tabLogin: 'Entrar',
+      tabSignup: 'Criar conta',
+      nameLabel: 'Nome',
+      namePlaceholder: 'Seu nome',
+      emailLabel: 'E-mail',
+      emailPlaceholder: 'nome@email.com',
+      passwordLabel: 'Senha',
+      passwordPlaceholder: 'Mínimo 6 caracteres',
+      submitLogin: 'Entrar com e-mail',
+      submitSignup: 'Criar conta',
+      forgotPassword: 'Esqueceu sua senha?',
+      resetSent: 'Enviamos um link para o seu e-mail para redefinir a senha.',
+      signedInAs: 'Sessão iniciada',
+      providerGoogle: 'Conta Google',
+      providerEmail: 'E-mail e senha',
+      signOut: 'Sair',
+      missingConfig: 'Falta conectar seu projeto Firebase em firebase.config.ts para ativar o acesso real.',
+      errors: {
+        notConfigured: 'Configure primeiro suas credenciais do Firebase em firebase.config.ts.',
+        invalidEmail: 'O e-mail não tem um formato válido.',
+        wrongCredentials: 'E-mail ou senha incorretos.',
+        emailInUse: 'Já existe uma conta cadastrada com este e-mail.',
+        weakPassword: 'A senha deve ter pelo menos 6 caracteres.',
+        tooManyRequests: 'Muitas tentativas seguidas. Aguarde um momento e tente novamente.',
+        network: 'Erro de rede. Verifique sua conexão com a internet.',
+        popupClosed: 'A janela do Google foi fechada antes de concluir o login.',
+        unauthorizedDomain: 'Este domínio ainda não está autorizado no Firebase Authentication.',
+        providerDisabled: 'O acesso com Google está desativado no Firebase Authentication. Ative o provedor Google no Firebase Console.',
+        unsupportedEnvironment: 'Este navegador ou ambiente não suporta a janela de acesso. Abra o app em um navegador atualizado e tente novamente.',
+        firebaseConfiguration: 'O Google Sign-In não está totalmente configurado no Firebase. Verifique o provedor Google e as configurações OAuth.',
+        accountExistsDifferentProvider: 'Já existe uma conta com este e-mail usando outro método de acesso. Entre com esse método primeiro.',
+        generic: 'Não foi possível entrar. Verifique se o Google está ativo no Firebase e se o domínio do app está autorizado.'
+      }
+    }
   },
   fr: {
     locale: 'fr-FR',
@@ -497,6 +681,12 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
     reportTitle: 'Signaler cet endroit',
     reportPlaceholder: 'Écrivez votre commentaire sur cette zone...',
     reportSubmit: 'Publier sur la carte',
+    reportSaving: 'Enregistrement…',
+    reportErrors: {
+      firebase: 'Connectez Firebase pour activer les signalements partagés.',
+      login: 'Connectez-vous pour associer ce signalement à votre compte.',
+      save: 'Le signalement n’a pas pu être enregistré. Vérifiez la connexion et réessayez.'
+    },
     calcTitle: 'Comment les couleurs sont calculées',
     calcIntro: 'Nous utilisons les plaintes officielles de la Police nationale publiées sur datos.gov.co et les données du DANE.',
     calcSteps: [
@@ -506,7 +696,48 @@ export const TEXTOS_TRANQUI: Record<IdiomaCodigo, TextosIdioma> = {
       'À Bogotá et Bucaramanga, chaque quartier est comparé à la moyenne de sa ville.'
     ],
     calcImportant: 'Important : c’est un guide, pas une garantie. Beaucoup de délits ne sont jamais signalés.',
-    reportPointHere: 'Signaler cet endroit dans la rue'
+    reportPointHere: 'Signaler cet endroit dans la rue',
+    auth: {
+      accountBtn: 'Connexion',
+      accountLabel: 'Compte utilisateur',
+      title: 'Votre compte Tranqui',
+      subtitle: 'Connectez-vous avec Google ou créez un compte par e-mail.',
+      googleBtn: 'Continuer avec Google',
+      orEmail: 'ou par e-mail',
+      tabLogin: 'Se connecter',
+      tabSignup: 'Créer un compte',
+      nameLabel: 'Nom',
+      namePlaceholder: 'Votre nom',
+      emailLabel: 'Adresse e-mail',
+      emailPlaceholder: 'nom@email.com',
+      passwordLabel: 'Mot de passe',
+      passwordPlaceholder: '6 caractères minimum',
+      submitLogin: 'Se connecter par e-mail',
+      submitSignup: 'Créer un compte',
+      forgotPassword: 'Mot de passe oublié ?',
+      resetSent: 'Nous avons envoyé un lien de réinitialisation à votre adresse e-mail.',
+      signedInAs: 'Connecté',
+      providerGoogle: 'Compte Google',
+      providerEmail: 'E-mail et mot de passe',
+      signOut: 'Se déconnecter',
+      missingConfig: 'Ajoutez votre configuration Firebase dans firebase.config.ts pour activer la connexion réelle.',
+      errors: {
+        notConfigured: 'Configurez d’abord vos identifiants Firebase dans firebase.config.ts.',
+        invalidEmail: "L'adresse e-mail n'est pas valide.",
+        wrongCredentials: 'E-mail ou mot de passe incorrect.',
+        emailInUse: 'Un compte existe déjà avec cette adresse e-mail.',
+        weakPassword: 'Le mot de passe doit contenir au moins 6 caractères.',
+        tooManyRequests: 'Trop de tentatives. Patientez un instant puis réessayez.',
+        network: 'Erreur réseau. Vérifiez votre connexion internet.',
+        popupClosed: 'La fenêtre Google a été fermée avant la fin de la connexion.',
+        unauthorizedDomain: "Ce domaine n'est pas encore autorisé dans Firebase Authentication.",
+        providerDisabled: "La connexion Google est désactivée dans Firebase Authentication. Activez le fournisseur Google dans la console Firebase.",
+        unsupportedEnvironment: "Ce navigateur ou environnement ne prend pas en charge la fenêtre de connexion. Ouvrez l'application dans un navigateur récent puis réessayez.",
+        firebaseConfiguration: "Google Sign-In n'est pas entièrement configuré dans Firebase. Vérifiez le fournisseur Google et les paramètres OAuth.",
+        accountExistsDifferentProvider: "Un compte existe déjà avec cette adresse e-mail via une autre méthode. Connectez-vous d'abord avec cette méthode.",
+        generic: "Connexion impossible. Vérifiez que Google est activé dans Firebase et que le domaine de l'application est autorisé."
+      }
+    }
   }
 };
 

@@ -1,10 +1,55 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { App } from './app';
+import { AUTH_DRIVER, type AuthDriver, type UsuarioAuth } from './services/auth.service';
+import {
+  ReportesService,
+  type NuevoReporteCalle,
+  type ReporteCalle,
+  type ResultadoGuardarReporte
+} from './services/reportes.service';
 import {
   CiudadDataset,
   MunicipiosDataset,
   SeguridadColombiaService
 } from './services/seguridad-colombia.service';
+
+function crearReportesSimulados() {
+  const reportes = signal<ReporteCalle[]>([]);
+  const guardar = vi.fn(async (nuevo: NuevoReporteCalle): Promise<ResultadoGuardarReporte> => {
+    reportes.update(lista => [
+      ...lista,
+      {
+        id: `reporte-${lista.length + 1}`,
+        lat: nuevo.lat,
+        lng: nuevo.lng,
+        tipo: nuevo.tipo,
+        comentario: nuevo.comentario,
+        creadoEn: new Date(),
+        autorUid: 'usuario-prueba'
+      }
+    ]);
+    return 'guardado';
+  });
+
+  return { reportes, guardar, observarPorUsuario: () => () => undefined };
+}
+
+function crearDriverSinConfiguracion(): AuthDriver {
+  return {
+    estaConfigurado: () => false,
+    suscribirEstado: cb => {
+      cb(null);
+      return () => undefined;
+    },
+    procesarRedireccion: async () => undefined,
+    iniciarConGoogle: async () => undefined,
+    registrarConCorreo: async () => null,
+    iniciarConCorreo: async () => undefined,
+    recuperarClave: async () => undefined,
+    cerrarSesion: async () => undefined
+  };
+}
 
 const MOCK_DATASET: MunicipiosDataset = {
   meta: {
@@ -179,7 +224,11 @@ describe('App', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [App]
+      imports: [App],
+      providers: [
+        { provide: AUTH_DRIVER, useValue: crearDriverSinConfiguracion() },
+        { provide: ReportesService, useValue: crearReportesSimulados() }
+      ]
     }).compileComponents();
   });
 
@@ -206,7 +255,7 @@ describe('App', () => {
     expect(compiled.querySelectorAll('.tabbar button').length).toBe(4);
   });
 
-  it('should save a street report and close panel when coordinates and comment are provided', () => {
+  it('should save a street report and close panel when coordinates and comment are provided', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
 
@@ -215,7 +264,7 @@ describe('App', () => {
     app.comentarioTexto.set('Calle bien iluminada');
     app.vistaPanel.set('reporte');
 
-    app.guardarReporte();
+    await app.guardarReporte();
 
     expect(app.reportes().length).toBe(1);
     expect(app.reportes()[0].tipo).toBe('segura');
@@ -224,7 +273,7 @@ describe('App', () => {
     expect(app.coordenadasSeleccionadas()).toBeNull();
   });
 
-  it('should adjust zoom within bounds and toggle street reports layer', () => {
+  it('should adjust zoom within bounds and toggle street reports layer', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
 
@@ -236,7 +285,7 @@ describe('App', () => {
 
     app.coordenadasSeleccionadas.set({ lat: 5.82296, lng: -73.03063 });
     app.comentarioTexto.set('Zona tranquila');
-    app.guardarReporte();
+    await app.guardarReporte();
     expect(app.reportesFiltrados().length).toBe(1);
 
     app.toggleReportesCalle();
@@ -457,5 +506,190 @@ describe('App', () => {
 
     app.descartarErrorUbicacion();
     expect(app.errorUbicacion()).toBe('');
+  });
+
+  it('should render account button in header and warn cleanly when Firebase config is missing', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const btnCuenta = compiled.querySelector('#btn-cuenta');
+    expect(btnCuenta?.textContent).toContain(app.tx().auth.accountBtn);
+
+    app.abrirCuenta();
+    expect(app.dlgCuentaAbierto()).toBe(true);
+    expect(app.authService.configurada()).toBe(false);
+
+    await app.entrarConGoogle();
+    expect(app.authService.errorCodigo()).toBe('notConfigured');
+    expect(app.authErrorTexto()).toBe(app.tx().auth.errors.notConfigured);
+    expect(app.dlgCuentaAbierto()).toBe(true);
+  });
+});
+
+describe('App Auth with configured Firebase driver', () => {
+  function crearDriverSimulado(): {
+    driver: AuthDriver;
+    emitirEstado: (usuario: UsuarioAuth | null) => void;
+    registrarSpy: ReturnType<typeof vi.fn>;
+    loginCorreoSpy: ReturnType<typeof vi.fn>;
+    googleSpy: ReturnType<typeof vi.fn>;
+    recuperarSpy: ReturnType<typeof vi.fn>;
+    salirSpy: ReturnType<typeof vi.fn>;
+  } {
+    let listener: ((usuario: UsuarioAuth | null) => void) | null = null;
+    const emitirEstado = (usuario: UsuarioAuth | null) => listener?.(usuario);
+
+    const registrarSpy = vi.fn(async (nombre: string, correo: string): Promise<UsuarioAuth> => {
+      const nuevo: UsuarioAuth = {
+        uid: 'u-email-1',
+        email: correo,
+        displayName: nombre.trim() || null,
+        photoURL: null,
+        providerId: 'password'
+      };
+      emitirEstado(nuevo);
+      return nuevo;
+    });
+
+    const loginCorreoSpy = vi.fn(async (correo: string) => {
+      emitirEstado({
+        uid: 'u-email-1',
+        email: correo,
+        displayName: 'David',
+        photoURL: null,
+        providerId: 'password'
+      });
+    });
+
+    const googleSpy = vi.fn(async () => {
+      emitirEstado({
+        uid: 'u-google-1',
+        email: 'david@gmail.com',
+        displayName: 'David Montañez',
+        photoURL: 'https://example.com/avatar.png',
+        providerId: 'google.com'
+      });
+    });
+
+    const recuperarSpy = vi.fn(async () => undefined);
+    const salirSpy = vi.fn(async () => {
+      emitirEstado(null);
+    });
+
+    return {
+      driver: {
+        estaConfigurado: () => true,
+        suscribirEstado: cb => {
+          listener = cb;
+          cb(null);
+          return () => {
+            listener = null;
+          };
+        },
+        procesarRedireccion: async () => undefined,
+        iniciarConGoogle: googleSpy,
+        registrarConCorreo: registrarSpy,
+        iniciarConCorreo: loginCorreoSpy,
+        recuperarClave: recuperarSpy,
+        cerrarSesion: salirSpy
+      },
+      emitirEstado,
+      registrarSpy,
+      loginCorreoSpy,
+      googleSpy,
+      recuperarSpy,
+      salirSpy
+    };
+  }
+
+  it('should create an account with email and password, update header name, and sign out', async () => {
+    const mock = crearDriverSimulado();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        { provide: AUTH_DRIVER, useValue: mock.driver },
+        { provide: ReportesService, useValue: crearReportesSimulados() }
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.abrirCuenta();
+    app.cambiarModoAuth('registro');
+    app.authNombre.set('David Montañez');
+    app.authCorreo.set('david@correo.com');
+    app.authClave.set('clave123');
+
+    await app.enviarAuthCorreo();
+
+    expect(mock.registrarSpy).toHaveBeenCalledWith('David Montañez', 'david@correo.com', 'clave123');
+    expect(app.authService.usuario()?.displayName).toBe('David Montañez');
+    expect(app.nombreCuentaCorto()).toBe('David');
+    expect(app.dlgCuentaAbierto()).toBe(false);
+    expect(app.authClave()).toBe('');
+
+    await app.salirCuenta();
+    expect(mock.salirSpy).toHaveBeenCalled();
+    expect(app.authService.usuario()).toBeNull();
+  });
+
+  it('should sign in with Google, handle Firebase errors cleanly, and send password reset', async () => {
+    const mock = crearDriverSimulado();
+    mock.loginCorreoSpy.mockRejectedValueOnce({ code: 'auth/invalid-credential' });
+
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        { provide: AUTH_DRIVER, useValue: mock.driver },
+        { provide: ReportesService, useValue: crearReportesSimulados() }
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.abrirCuenta();
+    app.authCorreo.set('david@correo.com');
+    app.authClave.set('incorrecta');
+    await app.enviarAuthCorreo();
+
+    expect(app.authService.errorCodigo()).toBe('wrongCredentials');
+    expect(app.authErrorTexto()).toBe(app.tx().auth.errors.wrongCredentials);
+    expect(app.dlgCuentaAbierto()).toBe(true);
+
+    await app.solicitarRecuperacionClave();
+    expect(mock.recuperarSpy).toHaveBeenCalledWith('david@correo.com');
+    expect(app.authService.avisoRecuperacion()).toBe(true);
+
+    await app.entrarConGoogle();
+    expect(mock.googleSpy).toHaveBeenCalled();
+    expect(app.authService.usuario()?.providerId).toBe('google.com');
+    expect(app.dlgCuentaAbierto()).toBe(false);
+  });
+
+  it('should explain when the Google provider is disabled in Firebase', async () => {
+    const mock = crearDriverSimulado();
+    mock.googleSpy.mockRejectedValueOnce({ code: 'auth/operation-not-allowed' });
+
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        { provide: AUTH_DRIVER, useValue: mock.driver },
+        { provide: ReportesService, useValue: crearReportesSimulados() }
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.abrirCuenta();
+    await app.entrarConGoogle();
+
+    expect(app.authService.errorCodigo()).toBe('providerDisabled');
+    expect(app.authErrorTexto()).toBe(app.tx().auth.errors.providerDisabled);
+    expect(app.dlgCuentaAbierto()).toBe(true);
   });
 });

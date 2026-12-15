@@ -16,7 +16,7 @@ Tranqui: mapa de seguridad
 Mapa de seguridad de Colombia con datos oficiales, SOS y guía anti-estafas.
 ```
 
-**Descripción completa** (4000): 1424 caracteres
+**Descripción completa** (4000): 1449 caracteres
 
 ```text
 Tranqui te dice qué tan segura es la zona donde estás en Colombia, con datos oficiales y en tu idioma.
@@ -43,7 +43,7 @@ FUNCIONA SIN SEÑAL
 El SOS, la guía y el nivel de tu zona siguen funcionando aunque no tengas internet.
 
 TU PRIVACIDAD
-Tranqui no guarda tu ubicación ni la envía a sus servidores. Sin cuentas, sin publicidad y sin rastreo. Puedes borrar tus datos desde la app.
+Tranqui no guarda tu ubicación ni la envía a sus servidores. La cuenta es opcional. Sin publicidad y sin rastreo. Puedes borrar tu cuenta y tus reportes desde la app.
 
 4 IDIOMAS
 Español, inglés, portugués y francés.

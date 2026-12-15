@@ -31,4 +31,10 @@ Esta carpeta reúne lo que piden las tiendas. Lo que necesita tu cuenta, tu firm
 
 ## Sobre las cuentas de usuario
 
-Tranqui todavía no tiene cuentas. Por eso el botón borra los datos guardados en el teléfono y la ventana explica que, cuando existan cuentas, ahí se podrá borrar la cuenta. El día que se agreguen cuentas hay que conectar ese botón al servidor (ver `borrarMisDatos()` en `src/app/app.ts`) y publicar además una página web para pedir el borrado, que Google Play exige.
+Tranqui tiene cuentas opcionales con Firebase (Google o correo) para publicar reportes de calle. Como hay cuentas:
+
+- **Borrar la cuenta desde la app** ya está hecho: Mapa → **Privacidad** → **Borrar mi cuenta**, o desde la ventana de la cuenta. Borra primero los reportes de la persona en Firestore y luego la cuenta. Si Firebase pide una sesión reciente, la app le pide a la persona cerrar sesión, volver a entrar y repetir.
+- **Google Play además exige una página web** donde se pueda pedir el borrado sin instalar la app. Pendiente: crearla (puede ser una sección de la política de privacidad con el correo de contacto) y poner su enlace en Play Console.
+- **Apple:** si en iPhone se ofrece entrar con Google, la regla 4.8 pide ofrecer también una opción equivalente que proteja la privacidad, normalmente **Iniciar sesión con Apple**. Pendiente: agregarla o quitar el botón de Google en iOS.
+- **Entrar con Google dentro de la app nativa:** Google no permite su ventana de inicio de sesión dentro de la vista web de una app. En Android e iPhone hará falta un complemento nativo de inicio de sesión (por ejemplo, el de Firebase Authentication para Capacitor). En la web funciona como está.
+- En los formularios de privacidad de las tiendas hay que declarar: nombre, correo, foto e identificador de cuenta, y los reportes (ubicación aproximada y comentario) que son públicos.

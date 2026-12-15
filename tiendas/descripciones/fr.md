@@ -16,7 +16,7 @@ Tranqui : carte de sécurité
 Carte de sécurité de Colombie : données officielles, SOS et guide anti-arnaques.
 ```
 
-**Descripción completa** (4000): 1608 caracteres
+**Descripción completa** (4000): 1640 caracteres
 
 ```text
 Tranqui vous indique le niveau de sécurité de votre zone en Colombie, avec des données officielles et dans votre langue.
@@ -43,7 +43,7 @@ FONCTIONNE SANS RÉSEAU
 Le SOS, le guide et le niveau de votre zone continuent de fonctionner sans internet.
 
 VOTRE VIE PRIVÉE
-Tranqui ne conserve pas votre position et ne l’envoie pas à ses serveurs. Pas de compte, pas de publicité, pas de suivi. Vous pouvez supprimer vos données depuis l’app.
+Tranqui ne conserve pas votre position et ne l’envoie pas à ses serveurs. Le compte est facultatif. Pas de publicité, pas de suivi. Vous pouvez supprimer votre compte et vos signalements depuis l’app.
 
 4 LANGUES
 Espagnol, anglais, portugais et français.
